@@ -1,0 +1,21 @@
+[package]
+name = "compassbase-plugin"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "CompassBase plugin system — lifecycle, IPC, discovery"
+
+[dependencies]
+compassbase-core = { path = "../core" }
+serde = { workspace = true }
+serde_json = { workspace = true }
+serde_yaml = { workspace = true }
+schemars = { workspace = true }
+thiserror = { workspace = true }
+chrono = { workspace = true }
+tracing = { workspace = true }
+tokio = { workspace = true, features = ["process", "io-util", "time", "sync"] }
+semver = "1"
+
+[dev-dependencies]
+tempfile = { workspace = true }

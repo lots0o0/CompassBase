@@ -1,0 +1,56 @@
+# CompassBase → Cursor 映射配置
+# Phase 1 声明式映射示例
+
+target: ".cursor/rules/compassbase.mdc"
+format: "mdc"  # Cursor 使用 .mdc 格式（YAML frontmatter + Markdown）
+description: "将 CompassBase 规则同步为 Cursor 的 .cursor/rules/ 文件"
+
+# 同步选项
+options:
+  append_metadata: true
+  metadata_header: |
+    ---
+    description: CompassBase synced rules
+    globs:
+    alwaysApply: true
+    ---
+  append_mode: false
+  section_separator: true
+
+# 分区映射
+sections:
+  - header: "## Project Identity"
+    source_zones: ["identity"]
+    description: "团队身份与角色定义"
+    filter:
+      scope: ["always", "development"]
+    exclude_private: true
+
+  - header: "## Constraints"
+    source_zones: ["constraints"]
+    description: "技术约束与安全策略"
+    filter:
+      scope: ["always"]
+      priority_max: 5
+    sort_by: "priority"
+
+  - header: "## Workflow"
+    source_zones: ["workflow"]
+    description: "开发流程"
+    filter:
+      scope: ["always", "development"]
+
+  - header: "## Domain Knowledge"
+    source_zones: ["domains"]
+    description: "领域知识"
+    filter:
+      scope: ["always"]
+
+# Agent 特殊处理
+agent_specific:
+  agent_id: "cursor"
+  # Cursor 的 .mdc 文件需要特定的 frontmatter
+  frontmatter:
+    description: "CompassBase synced project rules"
+    globs: []
+    alwaysApply: true

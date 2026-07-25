@@ -1,0 +1,24 @@
+[package]
+name = "compassbase-mcp"
+version.workspace = true
+edition = "2024"
+license.workspace = true
+description = "CompassBase MCP server — protocol layer (Phase 2)"
+
+[lib]
+name = "compassbase_mcp"
+path = "src/lib.rs"
+
+[dependencies]
+compassbase-core = { path = "../core" }
+compassbase-plugin = { path = "../plugin" }
+rmcp = { workspace = true }
+tokio = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+schemars = { workspace = true }
+anyhow = { workspace = true }
+tracing = { workspace = true }
+axum = { workspace = true }
+tower-service = { workspace = true }
+tokio-util = { version = "0.7", features = ["rt"] }

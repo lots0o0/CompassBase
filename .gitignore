@@ -1,0 +1,41 @@
+# CompassBase
+
+# === 初始化生成的项目脚手架 ===
+CompassBase/
+
+# === 运行时生成文件 ===
+.compassrc
+CompassBase/context/.compact-trigger-*
+CompassBase/context/.compact-marker-*
+
+# === MCP 配置（含本地二进制路径） ===
+.mcp.json
+
+# === MVP 测试目录 ===
+mytest/
+
+# === 系统文件 ===
+.DS_Store
+Thumbs.db
+
+# === 编辑器 ===
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# === AI 工具本地配置 ===
+.claude/settings.local.json
+
+# === Rust 构建 ===
+target/
+
+# === VS Code 扩展 ===
+extensions/vscode/node_modules/
+extensions/vscode/out/
+extensions/vscode/*.vsix
+
+# === 内部开发参考（不入库） ===
+new.md
+other/statusline.md
+scripts/

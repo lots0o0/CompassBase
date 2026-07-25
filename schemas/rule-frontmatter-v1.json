@@ -1,0 +1,96 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://compassbase.dev/schemas/rule-frontmatter-v1.json",
+  "title": "CompassBase Rule Frontmatter",
+  "description": "规则文件 Frontmatter 的 JSON Schema — Phase 0 冻结",
+  "type": "object",
+  "required": ["id", "zone", "priority", "scope", "version", "last_modified"],
+  "properties": {
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9-]*$",
+      "minLength": 1,
+      "maxLength": 64,
+      "description": "规则唯一标识符，与文件名对应"
+    },
+    "zone": {
+      "type": "string",
+      "enum": ["identity", "workflow", "constraints", "context", "domains"],
+      "description": "所属分区"
+    },
+    "priority": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 10,
+      "description": "优先级（1=最高，10=最低）"
+    },
+    "scope": {
+      "type": "string",
+      "enum": ["always", "development", "review", "release", "session"],
+      "description": "作用范围"
+    },
+    "version": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "规则版本号（从 1 开始）"
+    },
+    "last_modified": {
+      "type": "string",
+      "format": "date",
+      "description": "最后修改日期"
+    },
+    "depends_on": {
+      "type": "array",
+      "items": { "type": "string" },
+      "default": [],
+      "description": "依赖的其他规则 ID"
+    },
+    "conflicts_with": {
+      "type": "array",
+      "items": { "type": "string" },
+      "default": [],
+      "description": "冲突的其他规则 ID"
+    },
+    "agent_filter": {
+      "type": "object",
+      "properties": {
+        "include": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": ["claude-code", "cursor", "copilot", "cline", "windsurf", "opencode"]
+          },
+          "default": [],
+          "description": "适用的 Agent 白名单（空=全部）"
+        },
+        "exclude": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": ["claude-code", "cursor", "copilot", "cline", "windsurf", "opencode"]
+          },
+          "default": [],
+          "description": "排除的 Agent 黑名单"
+        }
+      },
+      "description": "Agent 过滤器"
+    },
+    "review_after": {
+      "type": "string",
+      "format": "date",
+      "description": "建议复核日期"
+    },
+    "tags": {
+      "type": "array",
+      "items": { "type": "string" },
+      "default": [],
+      "description": "自由标签"
+    },
+    "description": {
+      "type": "string",
+      "maxLength": 256,
+      "description": "规则简述（一句话）"
+    }
+  },
+  "additionalProperties": false
+}

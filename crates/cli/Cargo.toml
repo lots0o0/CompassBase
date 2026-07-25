@@ -1,0 +1,23 @@
+[package]
+name = "compassbase-cli"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "CompassBase command-line interface"
+
+[dependencies]
+compassbase-core = { path = "../core" }
+compassbase-mcp = { path = "../mcp" }
+compassbase-plugin = { path = "../plugin" }
+clap = { workspace = true }
+serde_json = { workspace = true }
+chrono = { workspace = true }
+anyhow = { workspace = true }
+tracing = { workspace = true }
+tracing-subscriber = { workspace = true }
+tokio = { workspace = true }
+
+[dev-dependencies]
+assert_cmd = { workspace = true }
+predicates = { workspace = true }
+tempfile = { workspace = true }

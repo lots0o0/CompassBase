@@ -1,0 +1,43 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "audit-entry-v1.json",
+  "title": "AuditEntry",
+  "description": "CompassBase 审计条目 Schema v1（Phase 4 冻结）",
+  "type": "object",
+  "required": ["timestamp", "event_type", "actor", "project_name", "details"],
+  "properties": {
+    "timestamp": {
+      "type": "string",
+      "description": "ISO 8601 时间戳",
+      "format": "date-time"
+    },
+    "event_type": {
+      "type": "string",
+      "enum": [
+        "check_run",
+        "backup_created",
+        "sync_executed",
+        "plugin_enabled",
+        "plugin_disabled",
+        "rule_modified",
+        "policy_applied",
+        "project_initialized"
+      ],
+      "description": "事件类型"
+    },
+    "actor": {
+      "type": "string",
+      "description": "执行者（system | user | plugin_name）"
+    },
+    "project_name": {
+      "type": "string",
+      "description": "项目名称"
+    },
+    "details": {
+      "type": "object",
+      "description": "事件详情（结构化 JSON）",
+      "additionalProperties": true
+    }
+  },
+  "additionalProperties": false
+}

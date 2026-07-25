@@ -1,0 +1,96 @@
+{
+  "name": "compassbase",
+  "displayName": "CompassBase",
+  "description": "AI Agent Runtime Governance Infrastructure — status, checks, backups, and rule management",
+  "version": "0.1.0",
+  "publisher": "compassbase",
+  "license": "MIT",
+  "engines": {
+    "vscode": "^1.85.0"
+  },
+  "categories": [
+    "Other"
+  ],
+  "activationEvents": [
+    "onStartupFinished"
+  ],
+  "main": "./out/extension.js",
+  "contributes": {
+    "commands": [
+      {
+        "command": "compassbase.check",
+        "title": "CompassBase: Check Rules"
+      },
+      {
+        "command": "compassbase.status",
+        "title": "CompassBase: Show Status"
+      },
+      {
+        "command": "compassbase.backup",
+        "title": "CompassBase: Create Backup"
+      },
+      {
+        "command": "compassbase.sync",
+        "title": "CompassBase: Sync Rules"
+      },
+      {
+        "command": "compassbase.audit",
+        "title": "CompassBase: Show Audit Log"
+      },
+      {
+        "command": "compassbase.refreshRuleTree",
+        "title": "CompassBase: Refresh Rule Tree"
+      }
+    ],
+    "views": {
+      "explorer": [
+        {
+          "id": "compassbase-rule-tree",
+          "name": "CompassBase Rules",
+          "when": "workspaceFolderCount > 0"
+        }
+      ]
+    },
+    "configuration": {
+      "title": "CompassBase",
+      "properties": {
+        "compassbase.path": {
+          "type": "string",
+          "default": "compassbase",
+          "description": "Path to the compassbase binary"
+        },
+        "compassbase.autoCheckOnSave": {
+          "type": "boolean",
+          "default": false,
+          "description": "Automatically run rule checks when saving rule files"
+        },
+        "compassbase.autoCompact": {
+          "type": "boolean",
+          "default": false,
+          "description": "Automatically trigger /compact when context usage reaches threshold"
+        },
+        "compassbase.compactThreshold": {
+          "type": "number",
+          "default": 0.98,
+          "description": "Context usage percentage threshold for auto-compact (0-1)"
+        },
+        "compassbase.backupThresholdTokens": {
+          "type": "number",
+          "default": 0,
+          "description": "Absolute token threshold for backup (0 = use percentage mode)"
+        }
+      }
+    }
+  },
+  "scripts": {
+    "vscode:prepublish": "npm run compile",
+    "compile": "tsc -p ./",
+    "watch": "tsc -watch -p ./",
+    "lint": "eslint src --ext ts"
+  },
+  "devDependencies": {
+    "@types/node": "^20.0.0",
+    "@types/vscode": "^1.85.0",
+    "typescript": "^5.3.0"
+  }
+}

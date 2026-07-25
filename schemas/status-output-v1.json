@@ -1,0 +1,203 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://compassbase.dev/schemas/status-output-v1.json",
+  "title": "CompassBase Status Output",
+  "description": "status 命令的结构化输出格式 — Phase 0 冻结",
+  "type": "object",
+  "required": ["version", "timestamp", "context", "rules", "health"],
+  "properties": {
+    "version": {
+      "type": "string",
+      "const": "1.0",
+      "description": "输出格式版本"
+    },
+    "timestamp": {
+      "type": "string",
+      "format": "date-time",
+      "description": "状态查询时间（ISO 8601）"
+    },
+    "context": {
+      "type": "object",
+      "required": ["estimation_strategy", "usage_percent"],
+      "description": "上下文使用状态",
+      "properties": {
+        "estimation_strategy": {
+          "type": "string",
+          "enum": ["agent_api", "tokenizer", "char_division", "agent_statusline"],
+          "description": "Token 估算策略"
+        },
+        "estimated_tokens": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "估算的 Token 使用量"
+        },
+        "threshold_tokens": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "上下文窗口 Token 阈值"
+        },
+        "usage_percent": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 100,
+          "description": "上下文使用率百分比"
+        },
+        "threshold_level": {
+          "type": "string",
+          "enum": ["normal", "warn", "compact", "critical"],
+          "description": "阈值级别：normal(<80%) / warn(80-90%) / compact(90-95%) / critical(>95%)"
+        },
+        "session_id": {
+          "type": "string",
+          "description": "当前会话 ID（如有）"
+        },
+        "agent": {
+          "type": "string",
+          "description": "当前 Agent 类型（如有）"
+        },
+        "real_context": {
+          "type": "object",
+          "description": "来自 Claude Code statusLine 的真实上下文数据（仅 agent_statusline 策略）",
+          "properties": {
+            "total_input_tokens": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "总输入 Token 数"
+            },
+            "total_output_tokens": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "总输出 Token 数"
+            },
+            "context_window_size": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "上下文窗口大小（200000 或 1000000）"
+            },
+            "used_percentage": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 100,
+              "description": "Claude Code 官方计算的使用率百分比"
+            },
+            "current_usage": {
+              "type": "object",
+              "description": "当前使用量明细（/compact 后为 null）",
+              "properties": {
+                "input_tokens": { "type": "integer", "minimum": 0 },
+                "output_tokens": { "type": "integer", "minimum": 0 },
+                "cache_creation_input_tokens": { "type": "integer", "minimum": 0 },
+                "cache_read_input_tokens": { "type": "integer", "minimum": 0 }
+              }
+            },
+            "exceeds_200k_tokens": {
+              "type": "boolean",
+              "description": "是否超过 200K token 限制"
+            },
+            "model_id": {
+              "type": "string",
+              "description": "模型 ID"
+            },
+            "model_display_name": {
+              "type": "string",
+              "description": "模型显示名称"
+            }
+          }
+        }
+      }
+    },
+    "rules": {
+      "type": "object",
+      "description": "规则统计",
+      "properties": {
+        "total": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "规则文件总数"
+        },
+        "by_zone": {
+          "type": "object",
+          "description": "按分区统计",
+          "properties": {
+            "identity": { "type": "integer", "minimum": 0 },
+            "workflow": { "type": "integer", "minimum": 0 },
+            "constraints": { "type": "integer", "minimum": 0 },
+            "context": { "type": "integer", "minimum": 0 },
+            "domains": { "type": "integer", "minimum": 0 }
+          }
+        },
+        "pending_review": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": { "type": "string" },
+              "file": { "type": "string" },
+              "review_after": { "type": "string", "format": "date" }
+            }
+          },
+          "description": "超过 review_after 日期的规则"
+        }
+      }
+    },
+    "backup": {
+      "type": "object",
+      "description": "备份状态",
+      "properties": {
+        "last_backup": {
+          "type": "string",
+          "format": "date-time",
+          "description": "最近一次备份时间"
+        },
+        "snapshot_count": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "当前快照数量"
+        },
+        "oldest_snapshot": {
+          "type": "string",
+          "format": "date-time",
+          "description": "最旧快照时间"
+        }
+      }
+    },
+    "health": {
+      "type": "object",
+      "required": ["status", "checks"],
+      "description": "整体健康状态",
+      "properties": {
+        "status": {
+          "type": "string",
+          "enum": ["healthy", "degraded", "critical"],
+          "description": "健康状态：healthy / degraded(有warning) / critical(有error)"
+        },
+        "checks": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["name", "passed"],
+            "properties": {
+              "name": {
+                "type": "string",
+                "description": "检查项名称"
+              },
+              "passed": {
+                "type": "boolean",
+                "description": "是否通过"
+              },
+              "message": {
+                "type": "string",
+                "description": "未通过时的说明"
+              }
+            }
+          },
+          "description": "健康检查项列表"
+        }
+      }
+    },
+    "statusline": {
+      "type": "string",
+      "description": "状态栏单行文本（供 Agent hooks 使用）"
+    }
+  }
+}

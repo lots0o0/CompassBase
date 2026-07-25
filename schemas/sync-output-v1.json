@@ -1,0 +1,68 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://compassbase.dev/schemas/sync-output-v1.json",
+  "title": "CompassBase Sync Output",
+  "description": "sync 命令的结构化输出格式 — Phase 0 冻结",
+  "type": "object",
+  "required": ["version", "timestamp", "agent", "generated"],
+  "properties": {
+    "version": {
+      "type": "string",
+      "const": "1.0"
+    },
+    "timestamp": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "agent": {
+      "type": "string",
+      "description": "目标 Agent 名称"
+    },
+    "mapping_file": {
+      "type": "string",
+      "description": "使用的映射配置文件"
+    },
+    "generated": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["target_path", "source_zones", "status"],
+        "properties": {
+          "target_path": {
+            "type": "string",
+            "description": "生成的目标文件路径"
+          },
+          "source_zones": {
+            "type": "array",
+            "items": { "type": "string" },
+            "description": "合并的源分区"
+          },
+          "source_rules": {
+            "type": "integer",
+            "description": "合并的规则文件数"
+          },
+          "status": {
+            "type": "string",
+            "enum": ["created", "updated", "unchanged", "skipped"],
+            "description": "文件变更状态"
+          },
+          "skipped_rules": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "rule_id": { "type": "string" },
+                "reason": { "type": "string", "enum": ["private_zone", "agent_filter_exclude", "scope_mismatch"] }
+              }
+            },
+            "description": "被跳过的规则及原因"
+          }
+        }
+      }
+    },
+    "dry_run": {
+      "type": "boolean",
+      "description": "是否为 dry-run 模式"
+    }
+  }
+}

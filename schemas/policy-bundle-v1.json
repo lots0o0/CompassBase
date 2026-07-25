@@ -1,0 +1,75 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "policy-bundle-v1.json",
+  "title": "PolicyBundle",
+  "description": "CompassBase 策略包 Schema v1（Phase 4 冻结）",
+  "type": "object",
+  "required": ["manifest", "rules"],
+  "properties": {
+    "manifest": {
+      "$ref": "#/$defs/PolicyBundleManifest"
+    },
+    "rules": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/PolicyRuleEntry"
+      }
+    }
+  },
+  "additionalProperties": false,
+  "$defs": {
+    "PolicyBundleManifest": {
+      "type": "object",
+      "required": ["version", "source_project", "created_at", "zones", "rule_count", "checksum"],
+      "properties": {
+        "version": {
+          "type": "string",
+          "description": "Schema 版本"
+        },
+        "source_project": {
+          "type": "string",
+          "description": "来源项目名称"
+        },
+        "created_at": {
+          "type": "string",
+          "format": "date-time",
+          "description": "创建时间（ISO 8601）"
+        },
+        "zones": {
+          "type": "array",
+          "items": { "type": "string" },
+          "description": "包含的分区列表"
+        },
+        "rule_count": {
+          "type": "integer",
+          "description": "规则总数"
+        },
+        "checksum": {
+          "type": "string",
+          "description": "所有规则内容的 SHA-256 校验和"
+        }
+      },
+      "additionalProperties": false
+    },
+    "PolicyRuleEntry": {
+      "type": "object",
+      "required": ["zone", "filename", "content"],
+      "properties": {
+        "zone": {
+          "type": "string",
+          "enum": ["identity", "workflow", "constraints", "context", "domains"],
+          "description": "所属分区"
+        },
+        "filename": {
+          "type": "string",
+          "description": "文件名"
+        },
+        "content": {
+          "type": "string",
+          "description": "文件内容（含 frontmatter）"
+        }
+      },
+      "additionalProperties": false
+    }
+  }
+}

@@ -1,0 +1,177 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://compassbase.dev/schemas/backup-output-v1.json",
+  "title": "CompassBase Backup Output",
+  "description": "backup 命令的结构化输出格式 — Phase 0 冻结",
+  "type": "object",
+  "required": ["version", "timestamp", "snapshot"],
+  "properties": {
+    "version": {
+      "type": "string",
+      "const": "1.0",
+      "description": "输出格式版本"
+    },
+    "timestamp": {
+      "type": "string",
+      "format": "date-time",
+      "description": "备份执行时间（ISO 8601）"
+    },
+    "snapshot": {
+      "type": "object",
+      "required": ["id", "path", "sections"],
+      "description": "快照信息",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "快照唯一 ID（格式：snap-YYYYMMDD-HHmmss）"
+        },
+        "path": {
+          "type": "string",
+          "description": "快照文件相对路径"
+        },
+        "trigger": {
+          "type": "string",
+          "enum": ["manual", "pre_compact", "threshold", "session_end"],
+          "description": "触发方式：手动 / compact前 / 阈值触发 / 会话结束"
+        },
+        "sections": {
+          "type": "object",
+          "required": ["current_task", "completed_work", "key_constraints", "decisions", "current_state", "next_actions"],
+          "description": "快照内容（6段结构）",
+          "properties": {
+            "current_task": {
+              "type": "object",
+              "required": ["description"],
+              "properties": {
+                "description": {
+                  "type": "string",
+                  "description": "当前任务描述"
+                },
+                "progress": {
+                  "type": "string",
+                  "enum": ["not_started", "in_progress", "blocked", "completed"],
+                  "description": "任务进度"
+                }
+              }
+            },
+            "completed_work": {
+              "type": "array",
+              "description": "已完成的工作项",
+              "items": {
+                "type": "object",
+                "required": ["description"],
+                "properties": {
+                  "description": { "type": "string" },
+                  "files_changed": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "path": { "type": "string", "description": "文件路径" },
+                        "change_type": {
+                          "type": "string",
+                          "enum": ["created", "modified", "deleted"],
+                          "description": "变更类型"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "key_constraints": {
+              "type": "array",
+              "description": "当前生效的关键约束",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "rule_id": { "type": "string" },
+                  "zone": { "type": "string" },
+                  "summary": { "type": "string" }
+                }
+              }
+            },
+            "decisions": {
+              "type": "array",
+              "description": "关键决策记录",
+              "items": {
+                "type": "object",
+                "required": ["decision", "rationale"],
+                "properties": {
+                  "decision": { "type": "string", "description": "决策内容" },
+                  "rationale": { "type": "string", "description": "决策原因" },
+                  "alternatives": {
+                    "type": "array",
+                    "items": { "type": "string" },
+                    "description": "被排除的备选方案"
+                  }
+                }
+              }
+            },
+            "current_state": {
+              "type": "object",
+              "required": ["phase"],
+              "properties": {
+                "phase": {
+                  "type": "string",
+                  "description": "当前阶段"
+                },
+                "blocked_by": {
+                  "type": "array",
+                  "items": { "type": "string" },
+                  "description": "阻塞因素"
+                },
+                "active_rules": {
+                  "type": "integer",
+                  "description": "当前生效的规则数"
+                },
+                "context_usage_percent": {
+                  "type": "number",
+                  "description": "上下文使用率"
+                }
+              }
+            },
+            "next_actions": {
+              "type": "array",
+              "description": "后续动作",
+              "items": {
+                "type": "object",
+                "required": ["action"],
+                "properties": {
+                  "action": { "type": "string", "description": "动作描述" },
+                  "priority": {
+                    "type": "string",
+                    "enum": ["high", "medium", "low"],
+                    "description": "优先级"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "metadata": {
+          "type": "object",
+          "description": "快照元数据",
+          "properties": {
+            "agent": {
+              "type": "string",
+              "description": "创建快照的 Agent 类型"
+            },
+            "session_id": {
+              "type": "string",
+              "description": "会话 ID"
+            },
+            "estimated_tokens": {
+              "type": "integer",
+              "description": "快照时的 Token 使用量"
+            },
+            "duration_ms": {
+              "type": "integer",
+              "description": "快照生成耗时（毫秒）"
+            }
+          }
+        }
+      }
+    }
+  }
+}

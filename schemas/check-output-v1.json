@@ -1,0 +1,130 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://compassbase.dev/schemas/check-output-v1.json",
+  "title": "CompassBase Check Output",
+  "description": "check 命令的结构化输出格式 — Phase 0 冻结",
+  "type": "object",
+  "required": ["version", "timestamp", "summary", "results"],
+  "properties": {
+    "version": {
+      "type": "string",
+      "const": "1.0",
+      "description": "输出格式版本"
+    },
+    "timestamp": {
+      "type": "string",
+      "format": "date-time",
+      "description": "检查执行时间（ISO 8601）"
+    },
+    "project": {
+      "type": "object",
+      "description": "项目信息",
+      "properties": {
+        "name": { "type": "string" },
+        "root": { "type": "string", "description": "项目根目录绝对路径" }
+      }
+    },
+    "summary": {
+      "type": "object",
+      "required": ["total_rules", "errors", "warnings", "info"],
+      "properties": {
+        "total_rules": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "扫描的规则总数"
+        },
+        "errors": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "ERROR 级别冲突数"
+        },
+        "warnings": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "WARNING 级别冲突数"
+        },
+        "info": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "INFO 级别冲突数"
+        },
+        "zones_scanned": {
+          "type": "array",
+          "items": { "type": "string" },
+          "description": "扫描的分区列表"
+        }
+      }
+    },
+    "results": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["rule_id", "severity", "type", "message"],
+        "properties": {
+          "rule_id": {
+            "type": "string",
+            "description": "触发此结果的 DSL 规则 ID"
+          },
+          "severity": {
+            "type": "string",
+            "enum": ["error", "warning", "info"],
+            "description": "冲突严重级别"
+          },
+          "type": {
+            "type": "string",
+            "enum": ["keyword_cross_reference", "semantic_range", "reference_completeness"],
+            "description": "冲突检测类型"
+          },
+          "message": {
+            "type": "string",
+            "description": "人类可读的冲突描述"
+          },
+          "sources": {
+            "type": "array",
+            "description": "冲突来源文件",
+            "items": {
+              "type": "object",
+              "required": ["file", "zone"],
+              "properties": {
+                "file": {
+                  "type": "string",
+                  "description": "规则文件相对路径"
+                },
+                "zone": {
+                  "type": "string",
+                  "enum": ["identity", "workflow", "constraints", "context", "domains"],
+                  "description": "所属分区"
+                },
+                "keyword": {
+                  "type": "string",
+                  "description": "触发冲突的关键词（keyword_cross_reference 类型）"
+                },
+                "range": {
+                  "type": "object",
+                  "description": "版本范围（semantic_range 类型）",
+                  "properties": {
+                    "target": { "type": "string" },
+                    "min": { "type": "string" },
+                    "max": { "type": "string" }
+                  }
+                },
+                "missing_id": {
+                  "type": "string",
+                  "description": "缺失的依赖规则 ID（reference_completeness 类型）"
+                }
+              }
+            }
+          },
+          "suggestion": {
+            "type": "string",
+            "description": "修复建议"
+          }
+        }
+      }
+    },
+    "duration_ms": {
+      "type": "integer",
+      "description": "检查耗时（毫秒）"
+    }
+  }
+}

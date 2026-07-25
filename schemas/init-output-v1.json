@@ -1,0 +1,62 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://compassbase.dev/schemas/init-output-v1.json",
+  "title": "CompassBase Init Output",
+  "description": "init 命令的结构化输出格式 — Phase 0 冻结",
+  "type": "object",
+  "required": ["version", "timestamp", "project"],
+  "properties": {
+    "version": {
+      "type": "string",
+      "const": "1.0"
+    },
+    "timestamp": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "project": {
+      "type": "object",
+      "required": ["name", "root", "zones", "config_path"],
+      "properties": {
+        "name": {
+          "type": "string",
+          "description": "项目名称"
+        },
+        "root": {
+          "type": "string",
+          "description": "项目根目录绝对路径"
+        },
+        "zones": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["name", "path", "files"],
+            "properties": {
+              "name": {
+                "type": "string",
+                "enum": ["identity", "workflow", "constraints", "context", "domains"]
+              },
+              "path": {
+                "type": "string",
+                "description": "分区目录相对路径"
+              },
+              "files": {
+                "type": "array",
+                "items": { "type": "string" },
+                "description": "已创建的文件列表"
+              }
+            }
+          }
+        },
+        "config_path": {
+          "type": "string",
+          "description": ".compassrc 文件路径"
+        },
+        "gitignore_updated": {
+          "type": "boolean",
+          "description": "是否更新了 .gitignore"
+        }
+      }
+    }
+  }
+}
