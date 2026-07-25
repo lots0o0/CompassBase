@@ -236,12 +236,13 @@ enum PolicyAction {
 }
 
 fn main() {
-    // 初始化日志
+    // 初始化日志 — 必须输出到 stderr，避免污染 MCP stdio 协议的 stdout 通道
     tracing_subscriber::fmt()
         .with_env_filter(
             tracing_subscriber::EnvFilter::from_default_env()
                 .add_directive("compassbase=info".parse().unwrap()),
         )
+        .with_writer(std::io::stderr)
         .init();
 
     let cli = Cli::parse();
