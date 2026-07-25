@@ -92,7 +92,7 @@ impl CompassBaseServer {
     async fn compassbase_backup(
         &self,
         Parameters(params): Parameters<BackupParams>,
-    ) -> Result<Json<serde_json::Value>, rmcp::ErrorData> {
+    ) -> Result<Json<BackupOutput>, rmcp::ErrorData> {
         let project_dir = self.resolve_project_dir(params.project_dir.as_deref());
         let compassbase_dir = project_dir.join("CompassBase");
 
@@ -105,13 +105,13 @@ impl CompassBaseServer {
             "list" => {
                 let snapshots = compassbase_core::backup::list_snapshots(&config, &project_dir)
                     .map_err(core_error_to_mcp)?;
-                let output = BackupListOutput {
+                let list_output = BackupListOutput {
                     version: compassbase_core::OUTPUT_VERSION.to_string(),
                     snapshots,
                 };
-                let value = serde_json::to_value(&output)
+                let value = serde_json::to_value(&list_output)
                     .map_err(|e| rmcp::ErrorData::internal_error(format!("Serialization error: {}", e), None))?;
-                Ok(Json(value))
+                Ok(Json(BackupOutput { action: "list".to_string(), result: value }))
             }
             _ => {
                 // "create" or default
@@ -136,7 +136,7 @@ impl CompassBaseServer {
                     .map_err(core_error_to_mcp)?;
                 let value = serde_json::to_value(&output)
                     .map_err(|e| rmcp::ErrorData::internal_error(format!("Serialization error: {}", e), None))?;
-                Ok(Json(value))
+                Ok(Json(BackupOutput { action: "create".to_string(), result: value }))
             }
         }
     }
@@ -171,7 +171,7 @@ impl CompassBaseServer {
     async fn compassbase_list_rules(
         &self,
         Parameters(params): Parameters<ListRulesParams>,
-    ) -> Result<Json<Vec<query::RuleSummary>>, rmcp::ErrorData> {
+    ) -> Result<Json<ListRulesOutput>, rmcp::ErrorData> {
         let project_dir = self.resolve_project_dir(params.project_dir.as_deref());
         let compassbase_dir = project_dir.join("CompassBase");
 
@@ -184,7 +184,7 @@ impl CompassBaseServer {
             .and_then(compassbase_core::frontmatter::Zone::from_str_unchecked);
 
         let rules = query::list_rules(&rule_set, zone);
-        Ok(Json(rules))
+        Ok(Json(ListRulesOutput { rules }))
     }
 
     #[tool(name = "compassbase_get_rule", description = "Get a single rule by ID with full details")]
@@ -210,19 +210,19 @@ impl CompassBaseServer {
     async fn compassbase_plugin_list(
         &self,
         Parameters(_params): Parameters<PluginListParams>,
-    ) -> Result<Json<Vec<compassbase_plugin::PluginInfo>>, rmcp::ErrorData> {
+    ) -> Result<Json<PluginListOutput>, rmcp::ErrorData> {
         let manager = self.plugin_manager.lock().map_err(|e| {
             rmcp::ErrorData::internal_error(format!("Plugin manager lock error: {}", e), None)
         })?;
         let plugins = manager.list();
-        Ok(Json(plugins))
+        Ok(Json(PluginListOutput { plugins }))
     }
 
     #[tool(name = "compassbase_plugin_call", description = "Call a plugin-provided tool")]
     async fn compassbase_plugin_call(
         &self,
         Parameters(params): Parameters<PluginCallParams>,
-    ) -> Result<Json<serde_json::Value>, rmcp::ErrorData> {
+    ) -> Result<Json<PluginCallOutput>, rmcp::ErrorData> {
         let mut manager = self.plugin_manager.lock().map_err(|e| {
             rmcp::ErrorData::internal_error(format!("Plugin manager lock error: {}", e), None)
         })?;
@@ -232,14 +232,14 @@ impl CompassBaseServer {
             .call_tool(&params.plugin_name, &params.tool_name, tool_params)
             .map_err(|e| plugin_error_to_mcp(e))?;
 
-        Ok(Json(result))
+        Ok(Json(PluginCallOutput { success: true, result }))
     }
 
     #[tool(name = "compassbase_audit", description = "Query audit log for a CompassBase project")]
     async fn compassbase_audit(
         &self,
         Parameters(params): Parameters<AuditParams>,
-    ) -> Result<Json<Vec<compassbase_core::audit::AuditEntry>>, rmcp::ErrorData> {
+    ) -> Result<Json<AuditOutput>, rmcp::ErrorData> {
         let project_dir = self.resolve_project_dir(params.project_dir.as_deref());
 
         let filters = compassbase_core::audit::AuditFilters {
@@ -253,14 +253,14 @@ impl CompassBaseServer {
         let entries = compassbase_core::audit::query_audit(&project_dir, &filters)
             .map_err(core_error_to_mcp)?;
 
-        Ok(Json(entries))
+        Ok(Json(AuditOutput { entries }))
     }
 
     #[tool(name = "compassbase_statusline_ingest", description = "Process statusLine data for a session, checking thresholds and triggering backup/compact as needed")]
     async fn compassbase_statusline_ingest(
         &self,
         Parameters(params): Parameters<StatuslineIngestParams>,
-    ) -> Result<Json<serde_json::Value>, rmcp::ErrorData> {
+    ) -> Result<Json<StatuslineIngestOutput>, rmcp::ErrorData> {
         let project_dir = self.resolve_project_dir(params.project_dir.as_deref());
         let compassbase_dir = project_dir.join("CompassBase");
 
@@ -271,10 +271,14 @@ impl CompassBaseServer {
         let cache_file = context_dir.join(format!("statusline-cache-{}.json", params.session_id));
 
         if !cache_file.exists() {
-            return Ok(Json(serde_json::json!({
-                "status": "no_cache",
-                "session_id": params.session_id,
-            })));
+            return Ok(Json(StatuslineIngestOutput {
+                status: "no_cache".to_string(),
+                session_id: params.session_id,
+                used_percentage: None,
+                total_input_tokens: None,
+                backup_triggered: None,
+                compact_triggered: None,
+            }));
         }
 
         let cache_content = std::fs::read_to_string(&cache_file)
@@ -342,21 +346,21 @@ impl CompassBaseServer {
             }
         }
 
-        Ok(Json(serde_json::json!({
-            "status": "ingested",
-            "session_id": params.session_id,
-            "used_percentage": used_percentage,
-            "total_input_tokens": total_input_tokens,
-            "backup_triggered": backup_triggered,
-            "compact_triggered": compact_triggered,
-        })))
+        Ok(Json(StatuslineIngestOutput {
+            status: "ingested".to_string(),
+            session_id: params.session_id,
+            used_percentage: Some(used_percentage),
+            total_input_tokens: Some(total_input_tokens),
+            backup_triggered: Some(backup_triggered),
+            compact_triggered: Some(compact_triggered),
+        }))
     }
 
     #[tool(name = "compassbase_check_compact", description = "Check if context compaction is recommended based on current usage thresholds")]
     async fn compassbase_check_compact(
         &self,
         Parameters(params): Parameters<CheckCompactParams>,
-    ) -> Result<Json<serde_json::Value>, rmcp::ErrorData> {
+    ) -> Result<Json<CheckCompactOutput>, rmcp::ErrorData> {
         let project_dir = self.resolve_project_dir(params.project_dir.as_deref());
         let compassbase_dir = project_dir.join("CompassBase");
 
@@ -382,13 +386,13 @@ impl CompassBaseServer {
             (None, 0u64, false)
         };
 
-        Ok(Json(serde_json::json!({
-            "compact_recommended": compact_recommended,
-            "compact_threshold": compact_threshold,
-            "current_usage": current_usage,
-            "trigger_mode": config.status.statusline.compact_trigger_mode.as_str(),
-            "auto_compact": config.status.statusline.auto_compact,
-        })))
+        Ok(Json(CheckCompactOutput {
+            compact_recommended,
+            compact_threshold,
+            current_usage,
+            trigger_mode: config.status.statusline.compact_trigger_mode.as_str().to_string(),
+            auto_compact: config.status.statusline.auto_compact,
+        }))
     }
 }
 
@@ -435,9 +439,16 @@ pub fn run_stdio_server(project_dir: PathBuf) -> anyhow::Result<()> {
 
         tracing::info!("CompassBase MCP Server starting (stdio mode)");
 
-        rmcp::service::serve_server(server, transport)
+        let running = rmcp::service::serve_server(server, transport)
             .await
             .map_err(|e| anyhow::anyhow!("MCP server error: {}", e))?;
+
+        // 持有 RunningService 直到客户端断开连接
+        // rmcp 2.2: drop RunningService 会触发 DropGuard 取消服务循环
+        running
+            .waiting()
+            .await
+            .map_err(|e| anyhow::anyhow!("MCP server exited: {}", e))?;
 
         Ok(())
     })

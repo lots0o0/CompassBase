@@ -125,6 +125,81 @@ pub struct BackupListOutput {
     pub snapshots: Vec<String>,
 }
 
+/// compassbase_backup 工具统一返回类型
+#[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
+pub struct BackupOutput {
+    /// Operation action: "create" or "list"
+    pub action: String,
+    /// Result payload (create output or list output)
+    pub result: serde_json::Value,
+}
+
+/// compassbase_plugin_call 工具返回类型
+#[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
+pub struct PluginCallOutput {
+    /// Whether the tool call succeeded
+    pub success: bool,
+    /// Tool call result value
+    pub result: serde_json::Value,
+}
+
+/// compassbase_statusline_ingest 工具返回类型
+#[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
+pub struct StatuslineIngestOutput {
+    /// Processing status: "ingested" or "no_cache"
+    pub status: String,
+    /// Session identifier
+    pub session_id: String,
+    /// Context window usage percentage
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub used_percentage: Option<f64>,
+    /// Total input tokens consumed
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub total_input_tokens: Option<u64>,
+    /// Whether a backup was triggered
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub backup_triggered: Option<bool>,
+    /// Whether a compact was triggered
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub compact_triggered: Option<bool>,
+}
+
+/// compassbase_check_compact 工具返回类型
+#[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
+pub struct CheckCompactOutput {
+    /// Whether context compaction is recommended
+    pub compact_recommended: bool,
+    /// Token threshold for compact trigger
+    pub compact_threshold: u64,
+    /// Current token usage
+    pub current_usage: Option<u64>,
+    /// Trigger mode: "percentage" or "absolute"
+    pub trigger_mode: String,
+    /// Whether auto_compact is enabled
+    pub auto_compact: bool,
+}
+
+/// compassbase_list_rules 工具返回类型
+#[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
+pub struct ListRulesOutput {
+    /// List of rule summaries
+    pub rules: Vec<compassbase_core::query::RuleSummary>,
+}
+
+/// compassbase_plugin_list 工具返回类型
+#[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
+pub struct PluginListOutput {
+    /// List of plugins and their states
+    pub plugins: Vec<compassbase_plugin::PluginInfo>,
+}
+
+/// compassbase_audit 工具返回类型
+#[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
+pub struct AuditOutput {
+    /// List of audit log entries
+    pub entries: Vec<compassbase_core::audit::AuditEntry>,
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
