@@ -44,15 +44,22 @@ export function getClaudeHomeDir(): string {
 
 /**
  * Sanitize project path to match Claude Code's directory naming convention.
- * Claude Code replaces path separators with '-' and colons with '-'.
+ * Claude Code replaces path separators with '-', colons with '-',
+ * lowercases the drive letter, and replaces underscores with hyphens.
  * Example: /Users/foo/my-project → -Users-foo-my-project
- * Example: C:\Users\foo\project → -C--Users-foo-project
+ * Example: E:\real_project\CompassBase → e--real-project-CompassBase
  */
 export function sanitizeProjectPath(projectDir: string): string {
-    // Normalize to forward slashes first, then replace
-    return projectDir
+    let sanitized = projectDir
         .replace(/\\/g, '/')
         .replace(/[/:]/g, '-');
+    // Claude Code lowercases the drive letter on Windows
+    if (/^[A-Z]/.test(sanitized)) {
+        sanitized = sanitized[0].toLowerCase() + sanitized.slice(1);
+    }
+    // Claude Code replaces underscores with hyphens
+    sanitized = sanitized.replace(/_/g, '-');
+    return sanitized;
 }
 
 /**
