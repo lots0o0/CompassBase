@@ -12,6 +12,28 @@ use crate::frontmatter::Zone;
 use crate::check::RuleSet;
 use crate::OUTPUT_VERSION;
 
+/// MCP 工具使用指引，追加到生成的 CLAUDE.md 末尾
+const MCP_TOOLS_GUIDE: &str = r#"## CompassBase MCP Tools
+
+This project uses CompassBase for AI engineering governance. The following MCP tools are available — use them proactively:
+
+| Tool | When to use |
+|------|-------------|
+| `compassbase_check` | Before committing code or when modifying rules — detects conflicts |
+| `compassbase_status` | At session start or when context feels heavy — shows token usage & health |
+| `compassbase_backup` | Before large refactors or risky changes — creates a snapshot |
+| `compassbase_check_compact` | When approaching context limits — checks if compaction is needed |
+| `compassbase_list_rules` | When unsure about project constraints — lists active rules |
+| `compassbase_get_rule` | When you need full details of a specific rule |
+| `compassbase_audit` | To review recent governance actions |
+
+**Workflow integration:**
+1. At session start: call `compassbase_status` to understand current context state
+2. Before significant changes: call `compassbase_backup` to create a safety snapshot
+3. After modifying rule files: call `compassbase_check` to validate consistency
+4. When context usage is high: call `compassbase_check_compact` for compaction advice
+"#;
+
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, JsonSchema)]
 pub struct SyncOutput {
     pub version: String,
@@ -164,6 +186,11 @@ pub fn sync_rules(
                 }
             }
         }
+    }
+
+    // 追加 MCP 工具使用指引（让 AI 知道何时调用 CompassBase 治理工具）
+    if agent == "claude-code" {
+        output_content.push_str(MCP_TOOLS_GUIDE);
     }
 
     // 确定目标路径

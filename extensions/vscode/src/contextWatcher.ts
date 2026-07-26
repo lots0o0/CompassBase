@@ -67,13 +67,10 @@ export function startContextWatcher(context: vscode.ExtensionContext): void {
     }, 5000);
     context.subscriptions.push({ dispose: () => { if (pollInterval) clearInterval(pollInterval); } });
 
-    // Check if CLI version statusLine is providing cache data.
-    // If not (VSCode plugin mode without stdin pipe), start the JSONL watcher
-    // as a fallback data source for token usage information.
-    const hasCliCache = hasStatuslineCache(contextDir);
-    if (!hasCliCache) {
-        startJsonlWatcher(context);
-    }
+    // Always start the JSONL watcher to capture VSCode session token data.
+    // CLI statusLine cache and JSONL watcher can coexist; the status bar
+    // displays whichever cache file is most recent.
+    startJsonlWatcher(context);
 }
 
 /** Handle a statusline cache file change */

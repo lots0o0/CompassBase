@@ -454,11 +454,12 @@ pub fn compute_status(
     let mut checks = Vec::new();
 
     // 检查1：项目已初始化
+    let initialized = project_dir.join("CompassBase").join(".compassrc").exists()
+        || project_dir.join(".compassrc").exists();
     checks.push(HealthCheck {
         name: "project_initialized".to_string(),
-        passed: project_dir.join("CompassBase").join(".compassrc").exists()
-            || project_dir.join(".compassrc").exists(),
-        message: Some("项目未初始化".to_string()),
+        passed: initialized,
+        message: if initialized { None } else { Some("项目未初始化".to_string()) },
     });
 
     // 检查2：所有分区都有规则
@@ -487,10 +488,11 @@ pub fn compute_status(
     });
 
     // 检查3：备份目录存在
+    let backup_exists = backup_dir.exists();
     checks.push(HealthCheck {
         name: "backup_dir_exists".to_string(),
-        passed: backup_dir.exists(),
-        message: Some("备份目录不存在".to_string()),
+        passed: backup_exists,
+        message: if backup_exists { None } else { Some("备份目录不存在".to_string()) },
     });
 
     // 综合健康状态

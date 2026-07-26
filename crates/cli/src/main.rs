@@ -306,9 +306,9 @@ fn cmd_init(project_dir: &PathBuf, name: &str, json: bool) -> anyhow::Result<()>
 
 fn cmd_check(
     project_dir: &PathBuf,
-    _zone: Option<String>,
+    zone: Option<String>,
     ci: bool,
-    _check_type: Option<String>,
+    check_type: Option<String>,
     json: bool,
 ) -> anyhow::Result<()> {
     let compassbase_dir = project_dir.join("CompassBase");
@@ -333,6 +333,29 @@ fn cmd_check(
             suggestion: Some("设置对应的 threshold_tokens 值，或将 trigger_mode 改为 percentage".to_string()),
         });
     }
+
+    // 应用 --zone 过滤：仅保留涉及指定分区的结果
+    if let Some(ref zone_filter) = zone {
+        output.results.retain(|r| {
+            // 检查 sources 中是否包含目标分区
+            if let Some(sources) = &r.sources {
+                if sources.iter().any(|s| s.zone == *zone_filter) {
+                    return true;
+                }
+            }
+            // 检查 rule_id 对应的规则是否属于目标分区
+            if let Some(rule) = rule_set.get_by_id(&r.rule_id) {
+                return rule.zone.as_dir() == zone_filter.as_str();
+            }
+            false
+        });
+    }
+
+    // 应用 --type 过滤：仅保留指定检查类型的结果
+    if let Some(ref type_filter) = check_type {
+        output.results.retain(|r| r.check_type.as_str() == type_filter.as_str());
+    }
+
     // 重新计算 summary
     output.summary.errors = output.results.iter().filter(|r| r.severity == check::Severity::Error).count();
     output.summary.warnings = output.results.iter().filter(|r| r.severity == check::Severity::Warning).count();

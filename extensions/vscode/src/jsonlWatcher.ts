@@ -76,12 +76,14 @@ export function inferContextWindowSize(modelId: string): number {
 
 /**
  * Get display name from model ID.
+ * Falls back to the raw model ID for unrecognized models.
  */
 export function getModelDisplayName(modelId: string): string {
     if (modelId.includes('opus')) return 'Opus';
     if (modelId.includes('sonnet')) return 'Sonnet';
     if (modelId.includes('haiku')) return 'Haiku';
-    return 'Unknown';
+    // Use the model ID itself as display name for non-Anthropic models
+    return modelId || 'Unknown';
 }
 
 // ── Session discovery ──
@@ -96,7 +98,7 @@ export function findVSCodeSessions(homeDir: string, projectDir: string): JsonlSe
         return [];
     }
 
-    const normalizedProject = path.resolve(projectDir).replace(/\\/g, '/');
+    const normalizedProject = path.resolve(projectDir).replace(/\\/g, '/').toLowerCase();
     const sessions: JsonlSession[] = [];
 
     try {
@@ -113,8 +115,8 @@ export function findVSCodeSessions(homeDir: string, projectDir: string): JsonlSe
                 // Filter for VSCode sessions
                 if (data.entrypoint !== 'claude-vscode') continue;
 
-                // Match project directory
-                const sessionCwd = (data.cwd || '').replace(/\\/g, '/');
+                // Match project directory (case-insensitive for Windows drive letters)
+                const sessionCwd = (data.cwd || '').replace(/\\/g, '/').toLowerCase();
                 if (sessionCwd && normalizedProject.startsWith(sessionCwd.replace(/\/$/, ''))) {
                     sessions.push({
                         sessionId: data.sessionId || data.session_id || '',
@@ -138,7 +140,7 @@ export function findVSCodeSessions(homeDir: string, projectDir: string): JsonlSe
 
 /**
  * Parse a JSONL file to extract the latest assistant message's usage data
- * and the model ID. Reads from the end of the file for efficiency.
+ * and the model ID. Reads only the tail of the file for efficiency.
  */
 export function parseLatestUsage(jsonlPath: string): { usage: UsageData; modelId: string } | null {
     if (!fs.existsSync(jsonlPath)) {
@@ -146,17 +148,38 @@ export function parseLatestUsage(jsonlPath: string): { usage: UsageData; modelId
     }
 
     try {
-        const content = fs.readFileSync(jsonlPath, 'utf-8');
-        const lines = content.trim().split('\n');
+        const stat = fs.statSync(jsonlPath);
+        const fileSize = stat.size;
+        if (fileSize === 0) return null;
+
+        // Read only the last 64KB — enough for several assistant messages
+        const TAIL_SIZE = 64 * 1024;
+        const readStart = Math.max(0, fileSize - TAIL_SIZE);
+        const readLen = fileSize - readStart;
+
+        const buf = Buffer.alloc(readLen);
+        const fd = fs.openSync(jsonlPath, 'r');
+        try {
+            fs.readSync(fd, buf, 0, readLen, readStart);
+        } finally {
+            fs.closeSync(fd);
+        }
+
+        const content = buf.toString('utf-8');
+        let lines = content.split('\n');
+
+        // If we didn't read from the start, the first line may be incomplete — discard it
+        if (readStart > 0 && lines.length > 1) {
+            lines = lines.slice(1);
+        }
 
         // Parse from the end to find the last assistant message
-        let totalInput = 0;
-        let totalOutput = 0;
         let latestUsage: UsageData | null = null;
         let modelId = 'claude-sonnet'; // default
 
-        for (const line of lines) {
-            if (!line.trim()) continue;
+        for (let i = lines.length - 1; i >= 0; i--) {
+            const line = lines[i].trim();
+            if (!line) continue;
             try {
                 const msg = JSON.parse(line);
 
@@ -169,14 +192,11 @@ export function parseLatestUsage(jsonlPath: string): { usage: UsageData; modelId
                         cache_read_input_tokens: u.cache_read_input_tokens || 0,
                     };
 
-                    // Track cumulative totals
-                    totalInput = u.input_tokens || 0;
-                    totalOutput = u.output_tokens || 0;
-
                     // Extract model ID
                     if (msg.message?.model) {
                         modelId = msg.message.model;
                     }
+                    break; // Found the latest, no need to continue
                 }
             } catch {
                 // Malformed line, skip
@@ -188,12 +208,7 @@ export function parseLatestUsage(jsonlPath: string): { usage: UsageData; modelId
         }
 
         return {
-            usage: {
-                ...latestUsage,
-                // Use the latest single-message values for current_usage
-                input_tokens: latestUsage.input_tokens,
-                output_tokens: latestUsage.output_tokens,
-            },
+            usage: latestUsage,
             modelId,
         };
     } catch {
@@ -334,47 +349,41 @@ export function stopJsonlWatcher(): void {
 
 /**
  * Scan Claude Code sessions and write the latest token usage as statusline cache.
+ * Uses session ID to locate JSONL files directly — more reliable than path matching.
+ * When multiple sessions exist, picks the most recently active one (by JSONL mtime).
  */
 function scanAndWrite(projectDir: string, homeDir: string): void {
     const sessions = findVSCodeSessions(homeDir, projectDir);
     if (sessions.length === 0) return;
 
-    // Use the most recently matched session
-    const session = sessions[0];
-    if (!session.sessionId) return;
-
-    // Find the JSONL file for this session
-    const sanitizedPath = sanitizeProjectPath(projectDir);
     const projectsDir = path.join(homeDir, 'projects');
 
-    // Try to find the JSONL file
-    let jsonlPath: string | null = null;
+    // Find the most recently active session by JSONL file mtime
+    let bestSession: JsonlSession | null = null;
+    let bestJsonlPath: string | null = null;
+    let bestMtime = 0;
 
-    try {
-        if (fs.existsSync(projectsDir)) {
-            const projectEntries = fs.readdirSync(projectsDir);
-            for (const entry of projectEntries) {
-                // Match sanitized project path
-                if (entry.includes(sanitizedPath.replace(/^-/, '')) || entry === sanitizedPath) {
-                    const candidateDir = path.join(projectsDir, entry);
-                    if (fs.statSync(candidateDir).isDirectory()) {
-                        const candidateJsonl = path.join(candidateDir, `${session.sessionId}.jsonl`);
-                        if (fs.existsSync(candidateJsonl)) {
-                            jsonlPath = candidateJsonl;
-                            break;
-                        }
-                    }
-                }
+    for (const session of sessions) {
+        if (!session.sessionId) continue;
+        const jsonlPath = findJsonlBySessionId(projectsDir, session.sessionId);
+        if (!jsonlPath) continue;
+
+        try {
+            const stat = fs.statSync(jsonlPath);
+            if (stat.mtimeMs > bestMtime) {
+                bestMtime = stat.mtimeMs;
+                bestSession = session;
+                bestJsonlPath = jsonlPath;
             }
+        } catch {
+            continue;
         }
-    } catch {
-        return;
     }
 
-    if (!jsonlPath) return;
+    if (!bestSession || !bestJsonlPath) return;
 
     // Parse latest usage from JSONL
-    const result = parseLatestUsage(jsonlPath);
+    const result = parseLatestUsage(bestJsonlPath);
     if (!result) return;
 
     // Infer context window size from model ID
@@ -383,7 +392,7 @@ function scanAndWrite(projectDir: string, homeDir: string): void {
     // Write to statusline cache
     const cachePath = writeStatuslineCache(
         projectDir,
-        session.sessionId,
+        bestSession.sessionId,
         result.usage,
         result.modelId,
         contextWindowSize
@@ -393,4 +402,35 @@ function scanAndWrite(projectDir: string, homeDir: string): void {
         // Refresh the status bar with new data
         refreshStatusBar();
     }
+}
+
+/**
+ * Find a JSONL file by session ID across all project directories.
+ * Claude Code stores logs as ~/.claude/projects/<sanitized-path>/<sessionId>.jsonl
+ * We search by filename (session ID) rather than reconstructing the sanitized path,
+ * which avoids fragile path-matching logic.
+ */
+function findJsonlBySessionId(projectsDir: string, sessionId: string): string | null {
+    if (!fs.existsSync(projectsDir)) return null;
+
+    const targetFile = `${sessionId}.jsonl`;
+
+    try {
+        const projectEntries = fs.readdirSync(projectsDir);
+        for (const entry of projectEntries) {
+            const candidateDir = path.join(projectsDir, entry);
+            try {
+                if (!fs.statSync(candidateDir).isDirectory()) continue;
+            } catch { continue; }
+
+            const candidateJsonl = path.join(candidateDir, targetFile);
+            if (fs.existsSync(candidateJsonl)) {
+                return candidateJsonl;
+            }
+        }
+    } catch {
+        // Cannot read projects directory
+    }
+
+    return null;
 }
