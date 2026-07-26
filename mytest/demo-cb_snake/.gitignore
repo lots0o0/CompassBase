@@ -1,0 +1,7 @@
+# CompassBase demo — 排除运行时产物与本地配置
+CompassBase/identity/personal-preferences.md
+CompassBase/context/backup/
+CompassBase/context/statusline-cache-*.json
+CompassBase/context/audit.jsonl
+CompassBase/context/session-memory.md
+.mcp.json

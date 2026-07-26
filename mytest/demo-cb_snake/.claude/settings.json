@@ -1,0 +1,18 @@
+{
+  "mcpServers": {
+    "compassbase": {
+      "args": [
+        "serve"
+      ],
+      "command": "compassbase",
+      "env": {
+        "COMPASSBASE_PROJECT_DIR": "${workspaceFolder}"
+      }
+    }
+  },
+  "statusLine": {
+    "command": "~/.claude/compassbase-statusline.sh",
+    "refreshInterval": 5,
+    "type": "command"
+  }
+}

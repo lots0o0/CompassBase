@@ -1,0 +1,64 @@
+[project]
+name = "demo-cb-snake"
+version = "0.1.0"
+
+[core]
+language = "rust"
+protocol = "mcp"
+mcp_framework = "rmcp"
+
+[rules]
+zones = [
+    "identity",
+    "workflow",
+    "constraints",
+    "context",
+    "domains",
+]
+private_zone = "identity/personal-preferences.md"
+encoding = "utf-8"
+
+[check]
+strategy = "dsl-static"
+conflict_rules_file = "conflict-rules.yaml"
+check_review_expiry = true
+
+[sync]
+mapping_strategy = "declarative"
+mappings_dir = "../mappings"
+supported_agents = [
+    "claude-code",
+    "cursor",
+]
+filter_private = true
+append_metadata = true
+
+[status]
+token_strategy = "agent_statusline"
+token_divisor = 3.5
+threshold_warn = 0.8
+threshold_compact = 0.9
+threshold_critical = 0.95
+statusline_format = "CB v{version} {bar} {percent}% {status} | {zones} | {last_backup}"
+
+[status.statusline]
+enabled = true
+backup_threshold = 0.9
+backup_trigger_mode = "percentage"
+backup_threshold_tokens = 0
+auto_compact = false
+compact_trigger_mode = "percentage"
+compact_threshold = 0.98
+compact_threshold_tokens = 0
+
+[backup]
+backup_dir = "context/backup"
+snapshot_format = "snap-{timestamp}.md"
+max_snapshots = 30
+cleanup_after_days = 30
+auto_on_compact = true
+
+[hooks]
+
+[plugins]
+enabled = []

@@ -1,0 +1,16 @@
+{
+  "mcpServers": {
+    "compassbase": {
+      "command": "<path-to-compassbase-cli>",
+      "args": [
+        "--project-dir",
+        "<your-project-dir>",
+        "serve"
+      ],
+      "env": {
+        "COMPASSBASE_PROJECT_DIR": "<your-project-dir>"
+      },
+      "type": "stdio"
+    }
+  }
+}

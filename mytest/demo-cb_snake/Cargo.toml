@@ -1,0 +1,26 @@
+[package]
+name = "snake-game"
+version = "0.1.0"
+edition = "2021"
+description = "Classic Snake game built with Rust + Macroquad, targeting WASM"
+license = "MIT"
+
+[workspace]
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[[bin]]
+name = "snake"
+path = "src/bin/snake.rs"
+
+[dependencies]
+macroquad = "0.4"
+rand = "0.8"
+
+[dev-dependencies]
+
+[profile.release]
+opt-level = "z"     # 优化 WASM 体积
+lto = true
+strip = true

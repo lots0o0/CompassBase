@@ -12,7 +12,12 @@ CompassBase/context/.compact-marker-*
 .mcp.json
 
 # === MVP 测试目录 ===
-mytest/
+# mytest/ 已纳入版本控制（作为 demo 示例）
+!mytest/
+!mytest/**
+!mytest/demo-cb_snake/CompassBase/
+!mytest/demo-cb_snake/CompassBase/**
+!mytest/demo-cb_snake/CompassBase/.compassrc
 
 # === 系统文件 ===
 .DS_Store

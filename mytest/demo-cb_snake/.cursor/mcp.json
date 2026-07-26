@@ -1,0 +1,13 @@
+{
+  "mcpServers": {
+    "compassbase": {
+      "args": [
+        "serve"
+      ],
+      "command": "compassbase",
+      "env": {
+        "COMPASSBASE_PROJECT_DIR": "${workspaceFolder}"
+      }
+    }
+  }
+}

@@ -1,0 +1,28 @@
+# 上下文阈值配置
+version: 3
+
+thresholds:
+  warn: 0.8
+  compact: 0.9
+  critical: 0.95
+
+token_estimation:
+  strategy: "agent_statusline"
+  # char_division 为回退策略（当 statusLine 缓存不可用时）
+  fallback_strategy: "char_division"
+  divisor: 3.5
+
+statusline:
+  enabled: true
+  backup_trigger_mode: percentage
+  backup_threshold: 0.90
+  backup_threshold_tokens: 0
+  auto_compact: false
+  compact_trigger_mode: percentage
+  compact_threshold: 0.98
+  compact_threshold_tokens: 0
+
+backup:
+  auto_on_compact: true
+  max_snapshots: 30
+  cleanup_after_days: 30
