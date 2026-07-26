@@ -225,9 +225,9 @@ mod tests {
         assert!(validate_rule_id("a"));
         assert!(validate_rule_id("abc123"));
         assert!(!validate_rule_id("Tech-Stack")); // 大写
-        assert!(!validate_rule_id("1abc"));        // 数字开头
-        assert!(!validate_rule_id(""));             // 空
-        assert!(!validate_rule_id("a b"));          // 含空格
+        assert!(!validate_rule_id("1abc")); // 数字开头
+        assert!(!validate_rule_id("")); // 空
+        assert!(!validate_rule_id("a b")); // 含空格
     }
 
     #[test]

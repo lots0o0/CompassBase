@@ -8,16 +8,27 @@ pub enum CoreError {
     ParseFailed { path: String, reason: String },
 
     #[error("规则 ID 冲突: {id} 在 {path1} 和 {path2} 中重复")]
-    DuplicateRuleId { id: String, path1: String, path2: String },
+    DuplicateRuleId {
+        id: String,
+        path1: String,
+        path2: String,
+    },
 
     #[error("依赖断裂: 规则 {from_rule} 引用了不存在的规则 {missing_rule}")]
-    BrokenDependency { from_rule: String, missing_rule: String },
+    BrokenDependency {
+        from_rule: String,
+        missing_rule: String,
+    },
 
     #[error("循环依赖: {cycle}")]
     CircularDependency { cycle: String },
 
     #[error("Zone 不匹配: 文件 {path} 位于 {directory} 目录但 frontmatter zone 为 {zone}")]
-    ZoneMismatch { path: String, directory: String, zone: String },
+    ZoneMismatch {
+        path: String,
+        directory: String,
+        zone: String,
+    },
 
     #[error("配置文件未找到: {path}")]
     ConfigNotFound { path: String },

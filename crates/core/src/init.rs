@@ -241,11 +241,19 @@ pub fn init_project(project_dir: &Path, project_name: &str) -> Result<InitOutput
         .unwrap_or_else(|| "2027-01-01".to_string());
 
     let templates: Vec<(Zone, &str, &str)> = vec![
-        (Zone::Identity, "team-conventions.md", TEMPLATE_TEAM_CONVENTIONS),
+        (
+            Zone::Identity,
+            "team-conventions.md",
+            TEMPLATE_TEAM_CONVENTIONS,
+        ),
         (Zone::Workflow, "dev-flow.md", TEMPLATE_DEV_FLOW),
         (Zone::Constraints, "tech-stack.md", TEMPLATE_TECH_STACK),
         (Zone::Context, "session-memory.md", TEMPLATE_SESSION_MEMORY),
-        (Zone::Domains, "architecture-decisions.md", TEMPLATE_ARCHITECTURE_DECISIONS),
+        (
+            Zone::Domains,
+            "architecture-decisions.md",
+            TEMPLATE_ARCHITECTURE_DECISIONS,
+        ),
     ];
 
     let mut zone_infos = Vec::new();
@@ -304,7 +312,9 @@ backup:
   cleanup_after_days: 30
 "#;
     std::fs::write(
-        compassbase_dir.join("context").join("context-thresholds.yml"),
+        compassbase_dir
+            .join("context")
+            .join("context-thresholds.yml"),
         thresholds_content,
     )?;
 
@@ -411,19 +421,18 @@ fn generate_claude_settings(existing_path: &Path) -> String {
             if let Ok(mut settings) = serde_json::from_str::<serde_json::Value>(&content) {
                 if let Some(obj) = settings.as_object_mut() {
                     if !obj.contains_key("mcpServers") {
-                        obj.insert(
-                            "mcpServers".to_string(),
-                            serde_json::json!({}),
-                        );
+                        obj.insert("mcpServers".to_string(), serde_json::json!({}));
                     }
-                    if let Some(servers) = obj.get_mut("mcpServers").and_then(|v| v.as_object_mut()) {
+                    if let Some(servers) = obj.get_mut("mcpServers").and_then(|v| v.as_object_mut())
+                    {
                         servers.insert("compassbase".to_string(), compassbase_config);
                     }
                     // 添加 statusLine 配置（不覆盖已有配置）
                     if !obj.contains_key("statusLine") {
                         obj.insert("statusLine".to_string(), statusline_config);
                     }
-                    return serde_json::to_string_pretty(&settings).unwrap_or_else(|_| default_claude_settings());
+                    return serde_json::to_string_pretty(&settings)
+                        .unwrap_or_else(|_| default_claude_settings());
                 }
             }
         }
@@ -448,7 +457,8 @@ fn default_claude_settings() -> String {
             "command": "~/.claude/compassbase-statusline.sh",
             "refreshInterval": 5
         }
-    })).unwrap()
+    }))
+    .unwrap()
 }
 
 /// 生成 Cursor 的 MCP 配置
@@ -469,15 +479,14 @@ fn generate_cursor_mcp(existing_path: &Path) -> String {
             if let Ok(mut settings) = serde_json::from_str::<serde_json::Value>(&content) {
                 if let Some(obj) = settings.as_object_mut() {
                     if !obj.contains_key("mcpServers") {
-                        obj.insert(
-                            "mcpServers".to_string(),
-                            serde_json::json!({}),
-                        );
+                        obj.insert("mcpServers".to_string(), serde_json::json!({}));
                     }
-                    if let Some(servers) = obj.get_mut("mcpServers").and_then(|v| v.as_object_mut()) {
+                    if let Some(servers) = obj.get_mut("mcpServers").and_then(|v| v.as_object_mut())
+                    {
                         servers.insert("compassbase".to_string(), compassbase_config);
                     }
-                    return serde_json::to_string_pretty(&settings).unwrap_or_else(|_| default_cursor_mcp());
+                    return serde_json::to_string_pretty(&settings)
+                        .unwrap_or_else(|_| default_cursor_mcp());
                 }
             }
         }
@@ -497,7 +506,8 @@ fn default_cursor_mcp() -> String {
                 }
             }
         }
-    })).unwrap()
+    }))
+    .unwrap()
 }
 
 /// 生成项目根目录的 .mcp.json（供 VSCode Claude Code 插件读取）
@@ -558,7 +568,9 @@ fn generate_statusline_script() -> Option<String> {
     #[cfg(unix)]
     {
         use std::os::unix::fs::PermissionsExt;
-        if let Err(e) = std::fs::set_permissions(&script_path, std::fs::Permissions::from_mode(0o755)) {
+        if let Err(e) =
+            std::fs::set_permissions(&script_path, std::fs::Permissions::from_mode(0o755))
+        {
             tracing::warn!("Failed to set script permissions: {}", e);
         }
     }
@@ -592,7 +604,8 @@ mod tests {
         assert!(tmp.path().join("CompassBase").join(".compassrc").exists());
 
         // 验证模板文件已创建
-        assert!(tmp.path()
+        assert!(tmp
+            .path()
             .join("CompassBase")
             .join("identity")
             .join("team-conventions.md")
@@ -617,17 +630,29 @@ mod tests {
 
         // 验证 mcp_configs 字段至少包含两个配置（.mcp.json 可能因测试环境无法获取二进制路径而未生成）
         assert!(output.project.mcp_configs.len() >= 2);
-        assert!(output.project.mcp_configs.contains(&".claude/settings.json".to_string()));
-        assert!(output.project.mcp_configs.contains(&".cursor/mcp.json".to_string()));
+        assert!(output
+            .project
+            .mcp_configs
+            .contains(&".claude/settings.json".to_string()));
+        assert!(output
+            .project
+            .mcp_configs
+            .contains(&".cursor/mcp.json".to_string()));
 
         // 验证 .claude/settings.json 已创建且内容正确
         let claude_settings_path = tmp.path().join(".claude").join("settings.json");
-        assert!(claude_settings_path.exists(), ".claude/settings.json 应存在");
+        assert!(
+            claude_settings_path.exists(),
+            ".claude/settings.json 应存在"
+        );
         let claude_content: serde_json::Value =
             serde_json::from_str(&std::fs::read_to_string(&claude_settings_path).unwrap()).unwrap();
         assert!(claude_content.get("mcpServers").is_some());
         assert!(claude_content["mcpServers"].get("compassbase").is_some());
-        assert_eq!(claude_content["mcpServers"]["compassbase"]["command"], "compassbase");
+        assert_eq!(
+            claude_content["mcpServers"]["compassbase"]["command"],
+            "compassbase"
+        );
 
         // 验证 .cursor/mcp.json 已创建且内容正确
         let cursor_mcp_path = tmp.path().join(".cursor").join("mcp.json");
@@ -636,7 +661,10 @@ mod tests {
             serde_json::from_str(&std::fs::read_to_string(&cursor_mcp_path).unwrap()).unwrap();
         assert!(cursor_content.get("mcpServers").is_some());
         assert!(cursor_content["mcpServers"].get("compassbase").is_some());
-        assert_eq!(cursor_content["mcpServers"]["compassbase"]["command"], "compassbase");
+        assert_eq!(
+            cursor_content["mcpServers"]["compassbase"]["command"],
+            "compassbase"
+        );
     }
 
     #[test]
@@ -653,7 +681,11 @@ mod tests {
                 }
             }
         });
-        std::fs::write(&settings_path, serde_json::to_string_pretty(&existing).unwrap()).unwrap();
+        std::fs::write(
+            &settings_path,
+            serde_json::to_string_pretty(&existing).unwrap(),
+        )
+        .unwrap();
 
         let result = generate_claude_settings(&settings_path);
         let parsed: serde_json::Value = serde_json::from_str(&result).unwrap();
@@ -661,7 +693,10 @@ mod tests {
         // 应保留已有 server 并添加 compassbase
         assert!(parsed["mcpServers"].get("other-server").is_some());
         assert!(parsed["mcpServers"].get("compassbase").is_some());
-        assert_eq!(parsed["mcpServers"]["compassbase"]["command"], "compassbase");
+        assert_eq!(
+            parsed["mcpServers"]["compassbase"]["command"],
+            "compassbase"
+        );
     }
 
     #[test]
@@ -673,8 +708,14 @@ mod tests {
         let result = generate_cursor_mcp(&mcp_path);
         let parsed: serde_json::Value = serde_json::from_str(&result).unwrap();
         assert!(parsed["mcpServers"].get("compassbase").is_some());
-        assert_eq!(parsed["mcpServers"]["compassbase"]["command"], "compassbase");
-        assert_eq!(parsed["mcpServers"]["compassbase"]["args"], serde_json::json!(["--project-dir", "${workspaceFolder}", "serve"]));
+        assert_eq!(
+            parsed["mcpServers"]["compassbase"]["command"],
+            "compassbase"
+        );
+        assert_eq!(
+            parsed["mcpServers"]["compassbase"]["args"],
+            serde_json::json!(["--project-dir", "${workspaceFolder}", "serve"])
+        );
     }
 
     #[test]
@@ -689,9 +730,14 @@ mod tests {
             let parsed: serde_json::Value = serde_json::from_str(&content).unwrap();
             assert!(parsed["mcpServers"].get("compassbase").is_some());
             assert_eq!(parsed["mcpServers"]["compassbase"]["type"], "stdio");
-            assert_eq!(parsed["mcpServers"]["compassbase"]["args"], serde_json::json!(["--project-dir", "${workspaceFolder}", "serve"]));
+            assert_eq!(
+                parsed["mcpServers"]["compassbase"]["args"],
+                serde_json::json!(["--project-dir", "${workspaceFolder}", "serve"])
+            );
             // command 应为绝对路径（非空字符串）
-            let cmd = parsed["mcpServers"]["compassbase"]["command"].as_str().unwrap();
+            let cmd = parsed["mcpServers"]["compassbase"]["command"]
+                .as_str()
+                .unwrap();
             assert!(!cmd.is_empty(), "command 应为非空绝对路径");
         }
     }

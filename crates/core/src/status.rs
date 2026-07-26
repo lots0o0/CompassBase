@@ -234,7 +234,7 @@ pub fn read_statusline_cache(project_dir: &Path) -> Option<serde_json::Value> {
     }
 
     // 按修改时间排序，取最新的
-    cache_files.sort_by(|a, b| b.1.cmp(&a.1));
+    cache_files.sort_by_key(|b| std::cmp::Reverse(b.1));
     let latest_file = context_dir.join(&cache_files[0].0);
 
     match std::fs::read_to_string(&latest_file) {
@@ -264,26 +264,27 @@ pub fn parse_statusline_data(json: &serde_json::Value) -> Option<RealContextData
         .and_then(|v| v.as_f64())
         .unwrap_or(0.0);
 
-    let current_usage = context_window
-        .get("current_usage")
-        .and_then(|cu| {
-            // current_usage 可能为 null（/compact 后）
-            if cu.is_null() {
-                return None;
-            }
-            Some(CurrentUsageBreakdown {
-                input_tokens: cu.get("input_tokens").and_then(|v| v.as_u64()).unwrap_or(0),
-                output_tokens: cu.get("output_tokens").and_then(|v| v.as_u64()).unwrap_or(0),
-                cache_creation_input_tokens: cu
-                    .get("cache_creation_input_tokens")
-                    .and_then(|v| v.as_u64())
-                    .unwrap_or(0),
-                cache_read_input_tokens: cu
-                    .get("cache_read_input_tokens")
-                    .and_then(|v| v.as_u64())
-                    .unwrap_or(0),
-            })
-        });
+    let current_usage = context_window.get("current_usage").and_then(|cu| {
+        // current_usage 可能为 null（/compact 后）
+        if cu.is_null() {
+            return None;
+        }
+        Some(CurrentUsageBreakdown {
+            input_tokens: cu.get("input_tokens").and_then(|v| v.as_u64()).unwrap_or(0),
+            output_tokens: cu
+                .get("output_tokens")
+                .and_then(|v| v.as_u64())
+                .unwrap_or(0),
+            cache_creation_input_tokens: cu
+                .get("cache_creation_input_tokens")
+                .and_then(|v| v.as_u64())
+                .unwrap_or(0),
+            cache_read_input_tokens: cu
+                .get("cache_read_input_tokens")
+                .and_then(|v| v.as_u64())
+                .unwrap_or(0),
+        })
+    });
 
     let exceeds_200k_tokens = json
         .get("exceeds_200k_tokens")
@@ -324,12 +325,8 @@ fn compute_char_division_context(
         .iter()
         .map(|r| {
             let path = rule_set.get_path(&r.id);
-            path.map(|p| {
-                std::fs::read_to_string(p)
-                    .map(|c| c.len())
-                    .unwrap_or(0)
-            })
-            .unwrap_or(0)
+            path.map(|p| std::fs::read_to_string(p).map(|c| c.len()).unwrap_or(0))
+                .unwrap_or(0)
         })
         .sum();
 
@@ -375,12 +372,7 @@ pub fn compute_status(
     let pending_review: Vec<PendingReview> = rule_set
         .all_rules()
         .iter()
-        .filter(|r| {
-            r.review_after
-                .as_ref()
-                .map(|d| d < &today)
-                .unwrap_or(false)
-        })
+        .filter(|r| r.review_after.as_ref().map(|d| d < &today).unwrap_or(false))
         .map(|r| {
             let file = rule_set
                 .get_path(&r.id)
@@ -459,7 +451,11 @@ pub fn compute_status(
     checks.push(HealthCheck {
         name: "project_initialized".to_string(),
         passed: initialized,
-        message: if initialized { None } else { Some("项目未初始化".to_string()) },
+        message: if initialized {
+            None
+        } else {
+            Some("项目未初始化".to_string())
+        },
     });
 
     // 检查2：所有分区都有规则
@@ -492,7 +488,11 @@ pub fn compute_status(
     checks.push(HealthCheck {
         name: "backup_dir_exists".to_string(),
         passed: backup_exists,
-        message: if backup_exists { None } else { Some("备份目录不存在".to_string()) },
+        message: if backup_exists {
+            None
+        } else {
+            Some("备份目录不存在".to_string())
+        },
     });
 
     // 综合健康状态
@@ -513,10 +513,7 @@ pub fn compute_status(
         zone_counts.domains
     );
     let statusline = if let Some(ref rc) = real_context {
-        let model_tag = rc
-            .model_display_name
-            .as_deref()
-            .unwrap_or("Unknown");
+        let model_tag = rc.model_display_name.as_deref().unwrap_or("Unknown");
         format!(
             "CB [{}] {:.0}% {} | {}",
             model_tag,
@@ -602,10 +599,22 @@ mod tests {
     #[test]
     fn test_threshold_levels() {
         let config = CompassRc::default_for_project("test");
-        assert_eq!(ThresholdLevel::from_usage(50.0, &config), ThresholdLevel::Normal);
-        assert_eq!(ThresholdLevel::from_usage(82.0, &config), ThresholdLevel::Warn);
-        assert_eq!(ThresholdLevel::from_usage(91.0, &config), ThresholdLevel::Compact);
-        assert_eq!(ThresholdLevel::from_usage(96.0, &config), ThresholdLevel::Critical);
+        assert_eq!(
+            ThresholdLevel::from_usage(50.0, &config),
+            ThresholdLevel::Normal
+        );
+        assert_eq!(
+            ThresholdLevel::from_usage(82.0, &config),
+            ThresholdLevel::Warn
+        );
+        assert_eq!(
+            ThresholdLevel::from_usage(91.0, &config),
+            ThresholdLevel::Compact
+        );
+        assert_eq!(
+            ThresholdLevel::from_usage(96.0, &config),
+            ThresholdLevel::Critical
+        );
     }
 
     #[test]

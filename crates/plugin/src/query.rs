@@ -57,10 +57,15 @@ impl CoreQueryService {
         let detail = query::get_rule(&rule_set, rule_id)?;
 
         // 权限过滤：如果 allowed_zones 非空，检查规则是否在允许的分区中
-        if !allowed_zones.is_empty() && !allowed_zones.contains(&detail.frontmatter.zone.to_string()) {
+        if !allowed_zones.is_empty()
+            && !allowed_zones.contains(&detail.frontmatter.zone.to_string())
+        {
             return Err(PluginError::PermissionDenied {
                 name: "unknown".to_string(),
-                action: format!("read rule '{}' in zone '{}'", rule_id, detail.frontmatter.zone),
+                action: format!(
+                    "read rule '{}' in zone '{}'",
+                    rule_id, detail.frontmatter.zone
+                ),
             });
         }
 
@@ -82,7 +87,8 @@ impl CoreQueryService {
     /// 获取上下文状态
     pub fn get_context_status(&self) -> Result<compassbase_core::status::ContextStatus> {
         let (config, rule_set) = self.load_config_and_rules()?;
-        let output = compassbase_core::status::compute_status(&config, &rule_set, &self.project_dir)?;
+        let output =
+            compassbase_core::status::compute_status(&config, &rule_set, &self.project_dir)?;
         Ok(output.context)
     }
 
@@ -96,7 +102,9 @@ impl CoreQueryService {
             "core.language" => serde_json::Value::String(config.core.language.clone()),
             "core.protocol" => serde_json::Value::String(config.core.protocol.clone()),
             "check.strategy" => serde_json::Value::String(config.check.strategy.clone()),
-            "status.token_strategy" => serde_json::Value::String(config.status.token_strategy.clone()),
+            "status.token_strategy" => {
+                serde_json::Value::String(config.status.token_strategy.clone())
+            }
             _ => {
                 return Err(PluginError::IpcError(format!(
                     "Unknown config key: {}",
@@ -126,9 +134,7 @@ mod tests {
         assert!(!all_rules.is_empty(), "Should have rules from init");
 
         // 只允许 identity 分区
-        let identity_rules = service
-            .list_rules(None, &["identity".to_string()])
-            .unwrap();
+        let identity_rules = service.list_rules(None, &["identity".to_string()]).unwrap();
         assert!(
             identity_rules.iter().all(|r| r.zone == "identity"),
             "All rules should be in identity zone"

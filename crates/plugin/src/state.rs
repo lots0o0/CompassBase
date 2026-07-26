@@ -31,7 +31,10 @@ pub enum PluginState {
 impl PluginState {
     /// 是否允许调用工具
     pub fn is_callable(&self) -> bool {
-        matches!(self, PluginState::Enabled | PluginState::Idle | PluginState::Active)
+        matches!(
+            self,
+            PluginState::Enabled | PluginState::Idle | PluginState::Active
+        )
     }
 
     /// 是否为活跃状态（可恢复）

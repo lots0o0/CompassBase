@@ -36,7 +36,10 @@ pub enum PluginError {
     NotEnabled { name: String },
 
     #[error("Plugin tool not found: {plugin_name}.{tool_name}")]
-    ToolNotFound { plugin_name: String, tool_name: String },
+    ToolNotFound {
+        plugin_name: String,
+        tool_name: String,
+    },
 
     #[error("Plugin dependency not met: {name} requires {dependency}")]
     DependencyNotMet { name: String, dependency: String },

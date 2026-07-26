@@ -6,15 +6,15 @@
 pub mod discovery;
 pub mod error;
 pub mod lifecycle;
-pub mod manifest;
 pub mod manager;
+pub mod manifest;
 pub mod process;
 pub mod protocol;
 pub mod query;
 pub mod state;
 
 pub use error::PluginError;
-pub use manifest::PluginManifest;
 pub use manager::{PluginInfo, PluginManager};
+pub use manifest::PluginManifest;
 pub use protocol::HealthStatus;
 pub use state::PluginState;

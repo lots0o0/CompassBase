@@ -170,14 +170,21 @@ pub fn create_backup(
     std::fs::write(&snapshot_path, md_content)?;
 
     // 清理过期快照
-    cleanup_old_snapshots(&backup_dir, config.backup.max_snapshots, config.backup.cleanup_after_days)?;
+    cleanup_old_snapshots(
+        &backup_dir,
+        config.backup.max_snapshots,
+        config.backup.cleanup_after_days,
+    )?;
 
     let output = BackupOutput {
         version: OUTPUT_VERSION.to_string(),
         timestamp: Utc::now().to_rfc3339(),
         snapshot: Snapshot {
             id: snapshot_id,
-            path: format!("CompassBase/{}/{}", config.backup.backup_dir, snapshot_filename),
+            path: format!(
+                "CompassBase/{}/{}",
+                config.backup.backup_dir, snapshot_filename
+            ),
             trigger: Some(trigger),
             sections,
             metadata: Some(SnapshotMetadata {
@@ -226,7 +233,10 @@ fn render_snapshot_markdown(sections: &SnapshotSections, snapshot_id: &str) -> S
     ));
 
     md.push_str("## Current Task\n\n");
-    md.push_str(&format!("**Description:** {}\n", sections.current_task.description));
+    md.push_str(&format!(
+        "**Description:** {}\n",
+        sections.current_task.description
+    ));
     if let Some(progress) = &sections.current_task.progress {
         md.push_str(&format!("**Progress:** {:?}\n", progress));
     }
@@ -259,7 +269,10 @@ fn render_snapshot_markdown(sections: &SnapshotSections, snapshot_id: &str) -> S
     for d in &sections.decisions {
         md.push_str(&format!("- **{}** — {}\n", d.decision, d.rationale));
         if !d.alternatives.is_empty() {
-            md.push_str(&format!("  - Alternatives: {}\n", d.alternatives.join(", ")));
+            md.push_str(&format!(
+                "  - Alternatives: {}\n",
+                d.alternatives.join(", ")
+            ));
         }
     }
     md.push('\n');
@@ -267,7 +280,10 @@ fn render_snapshot_markdown(sections: &SnapshotSections, snapshot_id: &str) -> S
     md.push_str("## Current State\n\n");
     md.push_str(&format!("**Phase:** {}\n", sections.current_state.phase));
     if !sections.current_state.blocked_by.is_empty() {
-        md.push_str(&format!("**Blocked by:** {}\n", sections.current_state.blocked_by.join(", ")));
+        md.push_str(&format!(
+            "**Blocked by:** {}\n",
+            sections.current_state.blocked_by.join(", ")
+        ));
     }
     md.push('\n');
 
@@ -297,7 +313,11 @@ fn cleanup_old_snapshots(
     for entry in std::fs::read_dir(backup_dir)? {
         let entry = entry?;
         let path = entry.path();
-        let name = path.file_name().unwrap_or_default().to_string_lossy().to_string();
+        let name = path
+            .file_name()
+            .unwrap_or_default()
+            .to_string_lossy()
+            .to_string();
         if name.starts_with("snap-") && name.ends_with(".md") {
             snapshots.push(path);
         }
@@ -328,7 +348,11 @@ fn cleanup_old_snapshots(
         for entry in std::fs::read_dir(backup_dir)? {
             let entry = entry?;
             let path = entry.path();
-            let name = path.file_name().unwrap_or_default().to_string_lossy().to_string();
+            let name = path
+                .file_name()
+                .unwrap_or_default()
+                .to_string_lossy()
+                .to_string();
             if name.starts_with("snap-") && name.ends_with(".md") {
                 remaining.push(path);
             }
@@ -397,7 +421,13 @@ mod tests {
         // 创建 CompassBase 目录
         std::fs::create_dir_all(tmp.path().join("CompassBase")).unwrap();
 
-        let result = create_backup(&config, tmp.path(), test_sections(), false, TriggerType::Manual);
+        let result = create_backup(
+            &config,
+            tmp.path(),
+            test_sections(),
+            false,
+            TriggerType::Manual,
+        );
         assert!(result.is_ok());
 
         let output = result.unwrap();

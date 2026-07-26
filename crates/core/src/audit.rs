@@ -207,10 +207,11 @@ pub fn query_audit(project_dir: &Path, filters: &AuditFilters) -> Result<Vec<Aud
                 if let Some(ref since) = filters.since {
                     // 简单的前缀匹配：timestamp 格式为 "2026-07-21T10:00:00+00:00"
                     // since 格式为 "2026-07-01"，比较前 10 个字符
-                    if entry.timestamp.len() >= 10 && since.len() == 10 {
-                        if &entry.timestamp[..10] < since.as_str() {
-                            continue;
-                        }
+                    if entry.timestamp.len() >= 10
+                        && since.len() == 10
+                        && &entry.timestamp[..10] < since.as_str()
+                    {
+                        continue;
                     }
                 }
 

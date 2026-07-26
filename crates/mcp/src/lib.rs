@@ -8,4 +8,4 @@ pub mod error;
 pub mod server;
 pub mod tools;
 
-pub use server::{CompassBaseServer, run_stdio_server, run_sse_server};
+pub use server::{CompassBaseServer, run_sse_server, run_stdio_server};

@@ -138,7 +138,7 @@ impl std::fmt::Display for RuntimeMode {
 }
 
 /// 权限声明
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, JsonSchema)]
+#[derive(Debug, Default, Clone, Serialize, Deserialize, PartialEq, JsonSchema)]
 pub struct Permissions {
     /// 可读取的分区（必须显式声明）
     #[serde(default)]
@@ -154,29 +154,16 @@ pub struct Permissions {
     pub network: bool,
 }
 
-impl Default for Permissions {
-    fn default() -> Self {
-        Self {
-            read_zones: Vec::new(),
-            write_zones: Vec::new(),
-            subscribe_events: Vec::new(),
-            network: false,
-        }
-    }
-}
-
 /// 从 YAML 文件解析插件清单
 pub fn parse_manifest(path: &Path) -> Result<PluginManifest> {
-    let content = std::fs::read_to_string(path).map_err(|e| PluginError::Io(e))?;
-    let manifest: PluginManifest =
-        serde_yaml::from_str(&content).map_err(|e| PluginError::Yaml(e))?;
+    let content = std::fs::read_to_string(path).map_err(PluginError::Io)?;
+    let manifest: PluginManifest = serde_yaml::from_str(&content).map_err(PluginError::Yaml)?;
     Ok(manifest)
 }
 
 /// 从 YAML 字符串解析插件清单
 pub fn parse_manifest_str(content: &str) -> Result<PluginManifest> {
-    let manifest: PluginManifest =
-        serde_yaml::from_str(content).map_err(|e| PluginError::Yaml(e))?;
+    let manifest: PluginManifest = serde_yaml::from_str(content).map_err(PluginError::Yaml)?;
     Ok(manifest)
 }
 
@@ -186,7 +173,10 @@ pub fn validate_manifest(manifest: &PluginManifest) -> Result<()> {
     if manifest.api_version != "v1" {
         return Err(PluginError::ManifestInvalid {
             name: manifest.name.clone(),
-            reason: format!("Unsupported api_version: '{}' (only 'v1' is supported)", manifest.api_version),
+            reason: format!(
+                "Unsupported api_version: '{}' (only 'v1' is supported)",
+                manifest.api_version
+            ),
         });
     }
 
@@ -194,7 +184,8 @@ pub fn validate_manifest(manifest: &PluginManifest) -> Result<()> {
     if !is_valid_plugin_name(&manifest.name) {
         return Err(PluginError::ManifestInvalid {
             name: manifest.name.clone(),
-            reason: "Plugin name must be kebab-case, 1-64 characters, start with lowercase letter".to_string(),
+            reason: "Plugin name must be kebab-case, 1-64 characters, start with lowercase letter"
+                .to_string(),
         });
     }
 
@@ -304,7 +295,8 @@ pub fn validate_manifest(manifest: &PluginManifest) -> Result<()> {
     if !manifest.permissions.write_zones.is_empty() {
         return Err(PluginError::ManifestInvalid {
             name: manifest.name.clone(),
-            reason: "write_zones must be empty in Phase 3 (plugins cannot modify rules)".to_string(),
+            reason: "write_zones must be empty in Phase 3 (plugins cannot modify rules)"
+                .to_string(),
         });
     }
 
@@ -378,7 +370,10 @@ permissions:
         assert_eq!(manifest.capabilities[0].provides.len(), 1);
         assert_eq!(manifest.runtime.mode, RuntimeMode::Process);
         assert_eq!(manifest.runtime.command, Some("code-graph".to_string()));
-        assert_eq!(manifest.permissions.read_zones, vec!["identity", "constraints", "domains"]);
+        assert_eq!(
+            manifest.permissions.read_zones,
+            vec!["identity", "constraints", "domains"]
+        );
         assert!(manifest.permissions.write_zones.is_empty());
         assert!(!manifest.permissions.network);
     }
@@ -503,8 +498,10 @@ permissions:
 
     #[test]
     fn test_reject_invalid_read_zones() {
-        let yaml = valid_manifest_yaml()
-            .replace("read_zones: [\"identity\", \"constraints\", \"domains\"]", "read_zones: [\"invalid-zone\"]");
+        let yaml = valid_manifest_yaml().replace(
+            "read_zones: [\"identity\", \"constraints\", \"domains\"]",
+            "read_zones: [\"invalid-zone\"]",
+        );
         let manifest = parse_manifest_str(&yaml).unwrap();
         let err = validate_manifest(&manifest).unwrap_err();
         match err {
@@ -517,8 +514,8 @@ permissions:
 
     #[test]
     fn test_reject_non_empty_write_zones() {
-        let yaml = valid_manifest_yaml()
-            .replace("write_zones: []", "write_zones: [\"constraints\"]");
+        let yaml =
+            valid_manifest_yaml().replace("write_zones: []", "write_zones: [\"constraints\"]");
         let manifest = parse_manifest_str(&yaml).unwrap();
         let err = validate_manifest(&manifest).unwrap_err();
         match err {

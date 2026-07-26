@@ -1,11 +1,11 @@
 //! CompassBase CLI 入口
 
 use clap::{Parser, Subcommand};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use compassbase_core::{
-    backup, check, config, config::CompassRc, init, status, sync, audit, query,
-    check::RuleParser, frontmatter::Zone,
+    audit, backup, check, check::RuleParser, config, config::CompassRc, frontmatter::Zone, init,
+    query, status, sync,
 };
 
 #[derive(Parser)]
@@ -256,21 +256,41 @@ fn main() {
 fn run(cli: Cli) -> anyhow::Result<()> {
     match cli.command {
         Commands::Init { name } => cmd_init(&cli.project_dir, &name, cli.json),
-        Commands::Check { zone, ci, r#type } => cmd_check(&cli.project_dir, zone, ci, r#type, cli.json),
-        Commands::Status { json_output, format, watch, interval } => cmd_status(&cli.project_dir, cli.json || json_output, &format, watch, interval),
+        Commands::Check { zone, ci, r#type } => {
+            cmd_check(&cli.project_dir, zone, ci, r#type, cli.json)
+        }
+        Commands::Status {
+            json_output,
+            format,
+            watch,
+            interval,
+        } => cmd_status(
+            &cli.project_dir,
+            cli.json || json_output,
+            &format,
+            watch,
+            interval,
+        ),
         Commands::Backup { force, list } => cmd_backup(&cli.project_dir, force, list, cli.json),
         Commands::Sync { agent, dry_run } => cmd_sync(&cli.project_dir, &agent, dry_run, cli.json),
         Commands::Serve { transport, port } => cmd_serve(&cli.project_dir, &transport, port),
         Commands::Config { action } => cmd_config(&cli.project_dir, action, cli.json),
         Commands::Plugin { action } => cmd_plugin(&cli.project_dir, action, cli.json),
-        Commands::Audit { limit, r#type, since } => cmd_audit(&cli.project_dir, limit, r#type, since, cli.json),
+        Commands::Audit {
+            limit,
+            r#type,
+            since,
+        } => cmd_audit(&cli.project_dir, limit, r#type, since, cli.json),
         Commands::ListRules { zone } => cmd_list_rules(&cli.project_dir, zone, cli.json),
         Commands::Policy { action } => cmd_policy(&cli.project_dir, action, cli.json),
-        Commands::StatuslineIngest { session_id, project_dir } => cmd_statusline_ingest(&cli.project_dir, session_id, project_dir, cli.json),
+        Commands::StatuslineIngest {
+            session_id,
+            project_dir,
+        } => cmd_statusline_ingest(&cli.project_dir, session_id, project_dir, cli.json),
     }
 }
 
-fn cmd_init(project_dir: &PathBuf, name: &str, json: bool) -> anyhow::Result<()> {
+fn cmd_init(project_dir: &Path, name: &str, json: bool) -> anyhow::Result<()> {
     let output = init::init_project(project_dir, name)?;
 
     if json {
@@ -305,7 +325,7 @@ fn cmd_init(project_dir: &PathBuf, name: &str, json: bool) -> anyhow::Result<()>
 }
 
 fn cmd_check(
-    project_dir: &PathBuf,
+    project_dir: &Path,
     zone: Option<String>,
     ci: bool,
     check_type: Option<String>,
@@ -319,7 +339,11 @@ fn cmd_check(
 
     // 执行检查
     let engine = check::CheckEngine::with_builtin_rules();
-    let mut output = engine.check(&rule_set, &config.project.name, &project_dir.to_string_lossy());
+    let mut output = engine.check(
+        &rule_set,
+        &config.project.name,
+        &project_dir.to_string_lossy(),
+    );
 
     // 8. statusline 配置互斥校验
     let statusline_errors = config::validate_statusline_config(&config.status.statusline);
@@ -330,7 +354,9 @@ fn cmd_check(
             check_type: check::CheckType::ReferenceCompleteness,
             message: err.clone(),
             sources: None,
-            suggestion: Some("设置对应的 threshold_tokens 值，或将 trigger_mode 改为 percentage".to_string()),
+            suggestion: Some(
+                "设置对应的 threshold_tokens 值，或将 trigger_mode 改为 percentage".to_string(),
+            ),
         });
     }
 
@@ -353,13 +379,27 @@ fn cmd_check(
 
     // 应用 --type 过滤：仅保留指定检查类型的结果
     if let Some(ref type_filter) = check_type {
-        output.results.retain(|r| r.check_type.as_str() == type_filter.as_str());
+        output
+            .results
+            .retain(|r| r.check_type.as_str() == type_filter.as_str());
     }
 
     // 重新计算 summary
-    output.summary.errors = output.results.iter().filter(|r| r.severity == check::Severity::Error).count();
-    output.summary.warnings = output.results.iter().filter(|r| r.severity == check::Severity::Warning).count();
-    output.summary.info = output.results.iter().filter(|r| r.severity == check::Severity::Info).count();
+    output.summary.errors = output
+        .results
+        .iter()
+        .filter(|r| r.severity == check::Severity::Error)
+        .count();
+    output.summary.warnings = output
+        .results
+        .iter()
+        .filter(|r| r.severity == check::Severity::Warning)
+        .count();
+    output.summary.info = output
+        .results
+        .iter()
+        .filter(|r| r.severity == check::Severity::Info)
+        .count();
 
     if json {
         println!("{}", serde_json::to_string_pretty(&output)?);
@@ -381,7 +421,12 @@ fn cmd_check(
                     check::Severity::Warning => "⚠️ ",
                     check::Severity::Info => "ℹ️ ",
                 };
-                println!("{} [{}] {}", icon, result.check_type.as_str(), result.message);
+                println!(
+                    "{} [{}] {}",
+                    icon,
+                    result.check_type.as_str(),
+                    result.message
+                );
                 if let Some(sources) = &result.sources {
                     for source in sources {
                         println!("     └─ {}: {}", source.zone, source.file);
@@ -427,7 +472,13 @@ fn cmd_check(
     Ok(())
 }
 
-fn cmd_status(project_dir: &PathBuf, json: bool, format: &str, watch: bool, interval: u64) -> anyhow::Result<()> {
+fn cmd_status(
+    project_dir: &Path,
+    json: bool,
+    format: &str,
+    watch: bool,
+    interval: u64,
+) -> anyhow::Result<()> {
     if watch {
         return cmd_status_watch(project_dir, interval, format);
     }
@@ -457,7 +508,10 @@ fn cmd_status(project_dir: &PathBuf, json: bool, format: &str, watch: bool, inte
         if let Some(ref rc) = output.context.real_context {
             // 真实上下文数据（来自 statusLine）
             let model_name = rc.model_display_name.as_deref().unwrap_or("Unknown");
-            println!("  估算策略: {} (real-time)", output.context.estimation_strategy);
+            println!(
+                "  估算策略: {} (real-time)",
+                output.context.estimation_strategy
+            );
             println!("  模型: [{}] {} 窗口", model_name, rc.context_window_size);
             println!(
                 "  使用率: {:.1}% ({} / {} tokens)",
@@ -469,15 +523,27 @@ fn cmd_status(project_dir: &PathBuf, json: bool, format: &str, watch: bool, inte
             // 阈值信息
             let sl = &config.status.statusline;
             let backup_display = match sl.backup_trigger_mode {
-                config::TriggerMode::Percentage => format!("{:.0}% (percentage)", sl.backup_threshold * 100.0),
-                config::TriggerMode::Absolute => format!("{} tokens (absolute)", sl.backup_threshold_tokens),
+                config::TriggerMode::Percentage => {
+                    format!("{:.0}% (percentage)", sl.backup_threshold * 100.0)
+                }
+                config::TriggerMode::Absolute => {
+                    format!("{} tokens (absolute)", sl.backup_threshold_tokens)
+                }
             };
             let compact_display = match sl.compact_trigger_mode {
-                config::TriggerMode::Percentage => format!("{:.0}% (percentage)", sl.compact_threshold * 100.0),
-                config::TriggerMode::Absolute => format!("{} tokens (absolute)", sl.compact_threshold_tokens),
+                config::TriggerMode::Percentage => {
+                    format!("{:.0}% (percentage)", sl.compact_threshold * 100.0)
+                }
+                config::TriggerMode::Absolute => {
+                    format!("{} tokens (absolute)", sl.compact_threshold_tokens)
+                }
             };
             println!("  备份阈值: {}", backup_display);
-            println!("  压缩阈值: {} · auto_compact: {}", compact_display, if sl.auto_compact { "on" } else { "off" });
+            println!(
+                "  压缩阈值: {} · auto_compact: {}",
+                compact_display,
+                if sl.auto_compact { "on" } else { "off" }
+            );
             if let Some(ref cu) = rc.current_usage {
                 println!("  Token 明细:");
                 println!("    输入: {:>8}", cu.input_tokens);
@@ -499,7 +565,8 @@ fn cmd_status(project_dir: &PathBuf, json: bool, format: &str, watch: bool, inte
         // 规则统计
         println!("📋 规则统计：");
         println!("  总计: {}", output.rules.total);
-        println!("  identity: {} | workflow: {} | constraints: {} | context: {} | domains: {}",
+        println!(
+            "  identity: {} | workflow: {} | constraints: {} | context: {} | domains: {}",
             output.rules.by_zone.identity,
             output.rules.by_zone.workflow,
             output.rules.by_zone.constraints,
@@ -534,7 +601,7 @@ fn cmd_status(project_dir: &PathBuf, json: bool, format: &str, watch: bool, inte
     Ok(())
 }
 
-fn cmd_backup(project_dir: &PathBuf, force: bool, list: bool, json: bool) -> anyhow::Result<()> {
+fn cmd_backup(project_dir: &Path, force: bool, list: bool, json: bool) -> anyhow::Result<()> {
     let compassbase_dir = project_dir.join("CompassBase");
     let config = CompassRc::load_from_dir(&compassbase_dir)?;
 
@@ -571,7 +638,13 @@ fn cmd_backup(project_dir: &PathBuf, force: bool, list: bool, json: bool) -> any
         next_actions: vec![],
     };
 
-    let output = backup::create_backup(&config, project_dir, sections, force, backup::TriggerType::Manual)?;
+    let output = backup::create_backup(
+        &config,
+        project_dir,
+        sections,
+        force,
+        backup::TriggerType::Manual,
+    )?;
 
     if json {
         println!("{}", serde_json::to_string_pretty(&output)?);
@@ -599,7 +672,7 @@ fn cmd_backup(project_dir: &PathBuf, force: bool, list: bool, json: bool) -> any
     Ok(())
 }
 
-fn cmd_sync(project_dir: &PathBuf, agent: &str, dry_run: bool, json: bool) -> anyhow::Result<()> {
+fn cmd_sync(project_dir: &Path, agent: &str, dry_run: bool, json: bool) -> anyhow::Result<()> {
     let compassbase_dir = project_dir.join("CompassBase");
     let config = CompassRc::load_from_dir(&compassbase_dir)?;
 
@@ -626,7 +699,12 @@ fn cmd_sync(project_dir: &PathBuf, agent: &str, dry_run: bool, json: bool) -> an
                 sync::FileStatus::Unchanged => "✅",
                 sync::FileStatus::Skipped => "⏭️",
             };
-            println!("{} {} ({})", status_icon, file.target_path, file.status.as_str());
+            println!(
+                "{} {} ({})",
+                status_icon,
+                file.target_path,
+                file.status.as_str()
+            );
 
             if let Some(count) = file.source_rules {
                 println!("   规则数: {}", count);
@@ -664,7 +742,7 @@ fn cmd_sync(project_dir: &PathBuf, agent: &str, dry_run: bool, json: bool) -> an
     Ok(())
 }
 
-fn cmd_status_watch(project_dir: &PathBuf, interval: u64, format: &str) -> anyhow::Result<()> {
+fn cmd_status_watch(project_dir: &Path, interval: u64, format: &str) -> anyhow::Result<()> {
     loop {
         // 清屏并移动光标到左上角
         print!("\x1B[2J\x1B[1;1H");
@@ -684,7 +762,8 @@ fn cmd_status_watch(project_dir: &PathBuf, interval: u64, format: &str) -> anyho
                                         println!("{}", statusline);
                                     }
                                     println!();
-                                    println!("📊 使用率: {:.1}% ({}) | 规则: {} | 健康: {}",
+                                    println!(
+                                        "📊 使用率: {:.1}% ({}) | 规则: {} | 健康: {}",
                                         output.context.usage_percent,
                                         output.context.threshold_level.as_str(),
                                         output.rules.total,
@@ -731,15 +810,20 @@ fn print_status_wide(output: &compassbase_core::status::StatusOutput) {
     };
 
     println!("📊 上下文使用率：");
-    println!("  [{}{}] {:.1}%",
+    println!(
+        "  [{}{}] {:.1}%",
         bar_color.repeat(filled),
         "⬜".repeat(empty),
         usage
     );
     if let Some(ref rc) = output.context.real_context {
         let model_name = rc.model_display_name.as_deref().unwrap_or("Unknown");
-        println!("  策略: {} (real-time) | 模型: [{}] | 阈值: {}",
-            output.context.estimation_strategy, model_name, output.context.threshold_level.as_str());
+        println!(
+            "  策略: {} (real-time) | 模型: [{}] | 阈值: {}",
+            output.context.estimation_strategy,
+            model_name,
+            output.context.threshold_level.as_str()
+        );
         println!(
             "  Token: {} / {} ({:.1}%)",
             rc.total_input_tokens + rc.total_output_tokens,
@@ -747,12 +831,20 @@ fn print_status_wide(output: &compassbase_core::status::StatusOutput) {
             output.context.usage_percent
         );
         if let Some(ref cu) = rc.current_usage {
-            println!("  明细: input={} output={} cache_create={} cache_read={}",
-                cu.input_tokens, cu.output_tokens,
-                cu.cache_creation_input_tokens, cu.cache_read_input_tokens);
+            println!(
+                "  明细: input={} output={} cache_create={} cache_read={}",
+                cu.input_tokens,
+                cu.output_tokens,
+                cu.cache_creation_input_tokens,
+                cu.cache_read_input_tokens
+            );
         }
     } else {
-        println!("  策略: {} | 阈值: {}", output.context.estimation_strategy, output.context.threshold_level.as_str());
+        println!(
+            "  策略: {} | 阈值: {}",
+            output.context.estimation_strategy,
+            output.context.threshold_level.as_str()
+        );
         if let Some(tokens) = output.context.estimated_tokens {
             println!("  估算 Token: {}", tokens);
         }
@@ -778,7 +870,12 @@ fn print_status_wide(output: &compassbase_core::status::StatusOutput) {
         } else {
             0
         };
-        println!("  {:12} {} ({})", format!("{}:", name), "█".repeat(bar_len), count);
+        println!(
+            "  {:12} {} ({})",
+            format!("{}:", name),
+            "█".repeat(bar_len),
+            count
+        );
     }
     println!("  {:12}   总计: {}", "", output.rules.total);
     println!();
@@ -797,34 +894,45 @@ fn print_status_wide(output: &compassbase_core::status::StatusOutput) {
     for check in &output.health.checks {
         let icon = if check.passed { "✅" } else { "❌" };
         let msg = check.message.as_deref().unwrap_or("");
-        println!("  {} {} {}", icon, check.name, if check.passed { "" } else { msg });
+        println!(
+            "  {} {} {}",
+            icon,
+            check.name,
+            if check.passed { "" } else { msg }
+        );
     }
 }
 
-fn cmd_serve(project_dir: &PathBuf, transport: &str, port: u16) -> anyhow::Result<()> {
+fn cmd_serve(project_dir: &Path, transport: &str, port: u16) -> anyhow::Result<()> {
     // 按优先级解析项目目录：
     // 1. --project-dir 参数（显式传入，非默认值 "."）
     // 2. COMPASSBASE_PROJECT_DIR 环境变量
     // 3. 当前工作目录（CWD，即 clap 默认值 "."）
-    let resolved_dir = if project_dir != &PathBuf::from(".") {
+    let resolved_dir = if project_dir != Path::new(".") {
         // 用户显式传了 --project-dir
-        project_dir.clone()
+        project_dir.to_path_buf()
     } else if let Ok(env_dir) = std::env::var("COMPASSBASE_PROJECT_DIR") {
         let env_path = PathBuf::from(&env_dir);
         if env_path.is_dir() {
             tracing::info!("Using COMPASSBASE_PROJECT_DIR from env: {}", env_dir);
             env_path
         } else {
-            tracing::warn!("COMPASSBASE_PROJECT_DIR={} is not a valid directory, falling back to CWD", env_dir);
-            project_dir.clone()
+            tracing::warn!(
+                "COMPASSBASE_PROJECT_DIR={} is not a valid directory, falling back to CWD",
+                env_dir
+            );
+            project_dir.to_path_buf()
         }
     } else {
-        project_dir.clone()
+        project_dir.to_path_buf()
     };
 
     match transport {
         "sse" => {
-            eprintln!("🚀 CompassBase MCP Server starting (SSE/HTTP mode, port {})...", port);
+            eprintln!(
+                "🚀 CompassBase MCP Server starting (SSE/HTTP mode, port {})...",
+                port
+            );
             compassbase_mcp::run_sse_server(resolved_dir, port)
         }
         _ => {
@@ -834,7 +942,7 @@ fn cmd_serve(project_dir: &PathBuf, transport: &str, port: u16) -> anyhow::Resul
     }
 }
 
-fn cmd_config(project_dir: &PathBuf, action: ConfigAction, json: bool) -> anyhow::Result<()> {
+fn cmd_config(project_dir: &Path, action: ConfigAction, json: bool) -> anyhow::Result<()> {
     let compassbase_dir = project_dir.join("CompassBase");
     let config = CompassRc::load_from_dir(&compassbase_dir)?;
 
@@ -876,7 +984,7 @@ fn cmd_config(project_dir: &PathBuf, action: ConfigAction, json: bool) -> anyhow
     Ok(())
 }
 
-fn cmd_plugin(project_dir: &PathBuf, action: PluginAction, json: bool) -> anyhow::Result<()> {
+fn cmd_plugin(project_dir: &Path, action: PluginAction, json: bool) -> anyhow::Result<()> {
     let compassbase_dir = project_dir.join("CompassBase");
     let config = CompassRc::load_from_dir(&compassbase_dir)?;
 
@@ -901,9 +1009,14 @@ fn cmd_plugin(project_dir: &PathBuf, action: PluginAction, json: bool) -> anyhow
                         "unloaded" => "🗑️ ",
                         _ => "❓",
                     };
-                    println!("  {} {} v{} — {}", state_icon, plugin.name, plugin.version, plugin.description);
-                    println!("     状态: {} | 模式: {} | 工具: {:?}",
-                        plugin.state, plugin.runtime_mode, plugin.tools);
+                    println!(
+                        "  {} {} v{} — {}",
+                        state_icon, plugin.name, plugin.version, plugin.description
+                    );
+                    println!(
+                        "     状态: {} | 模式: {} | 工具: {:?}",
+                        plugin.state, plugin.runtime_mode, plugin.tools
+                    );
                 }
             }
         }
@@ -945,10 +1058,13 @@ fn cmd_plugin(project_dir: &PathBuf, action: PluginAction, json: bool) -> anyhow
             if let Some(plugin_name) = name {
                 let status = manager.health_check(&plugin_name)?;
                 if json {
-                    println!("{}", serde_json::to_string_pretty(&serde_json::json!({
-                        "plugin": plugin_name,
-                        "status": status.to_string(),
-                    }))?);
+                    println!(
+                        "{}",
+                        serde_json::to_string_pretty(&serde_json::json!({
+                            "plugin": plugin_name,
+                            "status": status.to_string(),
+                        }))?
+                    );
                 } else {
                     println!("🏥 插件 '{}' 健康状态: {}", plugin_name, status);
                 }
@@ -973,8 +1089,12 @@ fn cmd_plugin(project_dir: &PathBuf, action: PluginAction, json: bool) -> anyhow
                             Ok(status) => {
                                 let icon = match status {
                                     compassbase_plugin::protocol::HealthStatus::Healthy => "✅",
-                                    compassbase_plugin::protocol::HealthStatus::Degraded(_) => "⚠️ ",
-                                    compassbase_plugin::protocol::HealthStatus::Unhealthy(_) => "❌",
+                                    compassbase_plugin::protocol::HealthStatus::Degraded(_) => {
+                                        "⚠️ "
+                                    }
+                                    compassbase_plugin::protocol::HealthStatus::Unhealthy(_) => {
+                                        "❌"
+                                    }
                                 };
                                 println!("  {} {}: {}", icon, name, status);
                             }
@@ -987,7 +1107,8 @@ fn cmd_plugin(project_dir: &PathBuf, action: PluginAction, json: bool) -> anyhow
             }
         }
         PluginAction::Info { name } => {
-            let info = manager.info(&name)
+            let info = manager
+                .info(&name)
                 .ok_or_else(|| anyhow::anyhow!("插件 '{}' 未找到", name))?;
             if json {
                 println!("{}", serde_json::to_string_pretty(&info)?);
@@ -1009,20 +1130,15 @@ fn cmd_plugin(project_dir: &PathBuf, action: PluginAction, json: bool) -> anyhow
     Ok(())
 }
 
-fn cmd_policy(
-    project_dir: &PathBuf,
-    action: PolicyAction,
-    json: bool,
-) -> anyhow::Result<()> {
+fn cmd_policy(project_dir: &Path, action: PolicyAction, json: bool) -> anyhow::Result<()> {
     let compassbase_dir = project_dir.join("CompassBase");
     let config = CompassRc::load_from_dir(&compassbase_dir)?;
     let rule_set = compassbase_core::check::RuleParser::parse_dir(&compassbase_dir)?;
 
     match action {
         PolicyAction::Bundle { zones, output } => {
-            let zone_list: Option<Vec<String>> = zones.map(|s| {
-                s.split(',').map(|z| z.trim().to_string()).collect()
-            });
+            let zone_list: Option<Vec<String>> =
+                zones.map(|s| s.split(',').map(|z| z.trim().to_string()).collect());
 
             let bundle = compassbase_core::policy::bundle_policy(&config, &rule_set, zone_list)?;
             let output_path = PathBuf::from(&output);
@@ -1042,7 +1158,8 @@ fn cmd_policy(
             let bundle_path = PathBuf::from(&bundle_file);
             let bundle = compassbase_core::policy::load_bundle(&bundle_path)?;
 
-            let output = compassbase_core::policy::apply_policy(project_dir, &bundle, force, &config)?;
+            let output =
+                compassbase_core::policy::apply_policy(project_dir, &bundle, force, &config)?;
 
             if json {
                 println!("{}", serde_json::to_string_pretty(&output)?);
@@ -1059,7 +1176,13 @@ fn cmd_policy(
                             compassbase_core::policy::PolicyApplyStatus::Updated => "📝",
                             compassbase_core::policy::PolicyApplyStatus::SkippedExisting => "⏭️",
                         };
-                        println!("  {} {}/{} ({})", icon, detail.zone, detail.filename, detail.status.as_str());
+                        println!(
+                            "  {} {}/{} ({})",
+                            icon,
+                            detail.zone,
+                            detail.filename,
+                            detail.status.as_str()
+                        );
                     }
                 }
             }
@@ -1105,11 +1228,7 @@ fn cmd_policy(
     Ok(())
 }
 
-fn cmd_list_rules(
-    project_dir: &PathBuf,
-    zone: Option<String>,
-    json: bool,
-) -> anyhow::Result<()> {
+fn cmd_list_rules(project_dir: &Path, zone: Option<String>, json: bool) -> anyhow::Result<()> {
     let compassbase_dir = project_dir.join("CompassBase");
     let _config = CompassRc::load_from_dir(&compassbase_dir)?;
     let rule_set = RuleParser::parse_dir(&compassbase_dir)?;
@@ -1118,18 +1237,22 @@ fn cmd_list_rules(
     let summaries = query::list_rules(&rule_set, zone_filter);
 
     // 构造含 file 字段的输出（与 client.ts RuleSummary 接口对齐）
-    let output: Vec<serde_json::Value> = summaries.iter().map(|s| {
-        let file = rule_set.get_path(&s.id)
-            .map(|p| p.to_string_lossy().to_string())
-            .unwrap_or_default();
-        serde_json::json!({
-            "id": s.id,
-            "zone": s.zone,
-            "priority": s.priority,
-            "description": s.description,
-            "file": file,
+    let output: Vec<serde_json::Value> = summaries
+        .iter()
+        .map(|s| {
+            let file = rule_set
+                .get_path(&s.id)
+                .map(|p| p.to_string_lossy().to_string())
+                .unwrap_or_default();
+            serde_json::json!({
+                "id": s.id,
+                "zone": s.zone,
+                "priority": s.priority,
+                "description": s.description,
+                "file": file,
+            })
         })
-    }).collect();
+        .collect();
 
     if json {
         println!("{}", serde_json::to_string_pretty(&output)?);
@@ -1140,7 +1263,11 @@ fn cmd_list_rules(
         println!();
         for rule in &output {
             let desc = rule["description"].as_str().unwrap_or("");
-            let desc_suffix = if desc.is_empty() { String::new() } else { format!(" — {}", desc) };
+            let desc_suffix = if desc.is_empty() {
+                String::new()
+            } else {
+                format!(" — {}", desc)
+            };
             println!(
                 "  {} [{}] p{}{}",
                 rule["id"], rule["zone"], rule["priority"], desc_suffix
@@ -1152,7 +1279,7 @@ fn cmd_list_rules(
 }
 
 fn cmd_audit(
-    project_dir: &PathBuf,
+    project_dir: &Path,
     limit: usize,
     event_type: Option<String>,
     since: Option<String>,
@@ -1193,10 +1320,17 @@ fn cmd_audit(
             } else {
                 &entry.timestamp
             };
-            println!("  {} {} [{}] {} → {}",
-                icon, ts_short, entry.event_type.as_str(), entry.actor, entry.project_name);
+            println!(
+                "  {} {} [{}] {} → {}",
+                icon,
+                ts_short,
+                entry.event_type.as_str(),
+                entry.actor,
+                entry.project_name
+            );
             if let Some(summary) = entry.details.as_object() {
-                let parts: Vec<String> = summary.iter()
+                let parts: Vec<String> = summary
+                    .iter()
                     .take(3)
                     .map(|(k, v)| format!("{}={}", k, v))
                     .collect();
@@ -1222,13 +1356,33 @@ fn get_config_value(config: &CompassRc, key: &str) -> anyhow::Result<String> {
         "status.threshold_compact" => Ok(config.status.threshold_compact.to_string()),
         "status.threshold_critical" => Ok(config.status.threshold_critical.to_string()),
         "status.statusline.enabled" => Ok(config.status.statusline.enabled.to_string()),
-        "status.statusline.backup_threshold" => Ok(config.status.statusline.backup_threshold.to_string()),
-        "status.statusline.backup_trigger_mode" => Ok(config.status.statusline.backup_trigger_mode.as_str().to_string()),
-        "status.statusline.backup_threshold_tokens" => Ok(config.status.statusline.backup_threshold_tokens.to_string()),
+        "status.statusline.backup_threshold" => {
+            Ok(config.status.statusline.backup_threshold.to_string())
+        }
+        "status.statusline.backup_trigger_mode" => Ok(config
+            .status
+            .statusline
+            .backup_trigger_mode
+            .as_str()
+            .to_string()),
+        "status.statusline.backup_threshold_tokens" => {
+            Ok(config.status.statusline.backup_threshold_tokens.to_string())
+        }
         "status.statusline.auto_compact" => Ok(config.status.statusline.auto_compact.to_string()),
-        "status.statusline.compact_trigger_mode" => Ok(config.status.statusline.compact_trigger_mode.as_str().to_string()),
-        "status.statusline.compact_threshold" => Ok(config.status.statusline.compact_threshold.to_string()),
-        "status.statusline.compact_threshold_tokens" => Ok(config.status.statusline.compact_threshold_tokens.to_string()),
+        "status.statusline.compact_trigger_mode" => Ok(config
+            .status
+            .statusline
+            .compact_trigger_mode
+            .as_str()
+            .to_string()),
+        "status.statusline.compact_threshold" => {
+            Ok(config.status.statusline.compact_threshold.to_string())
+        }
+        "status.statusline.compact_threshold_tokens" => Ok(config
+            .status
+            .statusline
+            .compact_threshold_tokens
+            .to_string()),
         "backup.max_snapshots" => Ok(config.backup.max_snapshots.to_string()),
         _ => Err(anyhow::anyhow!("未知的配置键: {}", key)),
     }
@@ -1242,19 +1396,39 @@ fn set_config_value(config: &mut CompassRc, key: &str, value: &str) -> anyhow::R
         "status.threshold_compact" => config.status.threshold_compact = value.parse()?,
         "status.threshold_critical" => config.status.threshold_critical = value.parse()?,
         "status.statusline.enabled" => config.status.statusline.enabled = value.parse()?,
-        "status.statusline.backup_threshold" => config.status.statusline.backup_threshold = value.parse()?,
+        "status.statusline.backup_threshold" => {
+            config.status.statusline.backup_threshold = value.parse()?
+        }
         "status.statusline.backup_trigger_mode" => {
-            config.status.statusline.backup_trigger_mode = config::TriggerMode::from_str_unchecked(value)
-                .ok_or_else(|| anyhow::anyhow!("无效的 trigger_mode: {} (期望 percentage 或 absolute)", value))?;
+            config.status.statusline.backup_trigger_mode =
+                config::TriggerMode::from_str_unchecked(value).ok_or_else(|| {
+                    anyhow::anyhow!(
+                        "无效的 trigger_mode: {} (期望 percentage 或 absolute)",
+                        value
+                    )
+                })?;
         }
-        "status.statusline.backup_threshold_tokens" => config.status.statusline.backup_threshold_tokens = value.parse()?,
-        "status.statusline.auto_compact" => config.status.statusline.auto_compact = value.parse()?,
+        "status.statusline.backup_threshold_tokens" => {
+            config.status.statusline.backup_threshold_tokens = value.parse()?
+        }
+        "status.statusline.auto_compact" => {
+            config.status.statusline.auto_compact = value.parse()?
+        }
         "status.statusline.compact_trigger_mode" => {
-            config.status.statusline.compact_trigger_mode = config::TriggerMode::from_str_unchecked(value)
-                .ok_or_else(|| anyhow::anyhow!("无效的 trigger_mode: {} (期望 percentage 或 absolute)", value))?;
+            config.status.statusline.compact_trigger_mode =
+                config::TriggerMode::from_str_unchecked(value).ok_or_else(|| {
+                    anyhow::anyhow!(
+                        "无效的 trigger_mode: {} (期望 percentage 或 absolute)",
+                        value
+                    )
+                })?;
         }
-        "status.statusline.compact_threshold" => config.status.statusline.compact_threshold = value.parse()?,
-        "status.statusline.compact_threshold_tokens" => config.status.statusline.compact_threshold_tokens = value.parse()?,
+        "status.statusline.compact_threshold" => {
+            config.status.statusline.compact_threshold = value.parse()?
+        }
+        "status.statusline.compact_threshold_tokens" => {
+            config.status.statusline.compact_threshold_tokens = value.parse()?
+        }
         "backup.max_snapshots" => config.backup.max_snapshots = value.parse()?,
         _ => return Err(anyhow::anyhow!("未知的配置键或只读配置: {}", key)),
     }
@@ -1262,12 +1436,12 @@ fn set_config_value(config: &mut CompassRc, key: &str, value: &str) -> anyhow::R
 }
 
 fn cmd_statusline_ingest(
-    default_project_dir: &PathBuf,
+    default_project_dir: &Path,
     session_id: String,
     project_dir: Option<PathBuf>,
     json: bool,
 ) -> anyhow::Result<()> {
-    let project_dir = project_dir.unwrap_or_else(|| default_project_dir.clone());
+    let project_dir = project_dir.unwrap_or_else(|| default_project_dir.to_path_buf());
     let compassbase_dir = project_dir.join("CompassBase");
     let config = CompassRc::load_from_dir(&compassbase_dir)?;
 
@@ -1280,10 +1454,13 @@ fn cmd_statusline_ingest(
     // 读取缓存文件
     if !cache_file.exists() {
         if json {
-            println!("{}", serde_json::to_string_pretty(&serde_json::json!({
-                "status": "no_cache",
-                "session_id": session_id,
-            }))?);
+            println!(
+                "{}",
+                serde_json::to_string_pretty(&serde_json::json!({
+                    "status": "no_cache",
+                    "session_id": session_id,
+                }))?
+            );
         }
         return Ok(());
     }
@@ -1334,7 +1511,13 @@ fn cmd_statusline_ingest(
             next_actions: vec![],
         };
 
-        match backup::create_backup(&config, &project_dir, sections, false, backup::TriggerType::PreCompact) {
+        match backup::create_backup(
+            &config,
+            &project_dir,
+            sections,
+            false,
+            backup::TriggerType::PreCompact,
+        ) {
             Ok(output) => {
                 // 写入 marker 文件防止重复备份
                 std::fs::write(&backup_marker_file, output.snapshot.id.clone())?;
@@ -1384,7 +1567,10 @@ fn cmd_statusline_ingest(
                 "trigger_mode": config.status.statusline.compact_trigger_mode.as_str(),
                 "used_percentage": used_percentage,
             });
-            std::fs::write(&compact_trigger_file, serde_json::to_string_pretty(&trigger_data)?)?;
+            std::fs::write(
+                &compact_trigger_file,
+                serde_json::to_string_pretty(&trigger_data)?,
+            )?;
 
             compact_triggered = true;
 
@@ -1433,14 +1619,17 @@ fn cmd_statusline_ingest(
     cleanup_old_statusline_caches(&context_dir);
 
     if json {
-        println!("{}", serde_json::to_string_pretty(&serde_json::json!({
-            "status": "ingested",
-            "session_id": session_id,
-            "used_percentage": used_percentage,
-            "total_input_tokens": total_input_tokens,
-            "backup_triggered": backup_triggered,
-            "compact_triggered": compact_triggered,
-        }))?);
+        println!(
+            "{}",
+            serde_json::to_string_pretty(&serde_json::json!({
+                "status": "ingested",
+                "session_id": session_id,
+                "used_percentage": used_percentage,
+                "total_input_tokens": total_input_tokens,
+                "backup_triggered": backup_triggered,
+                "compact_triggered": compact_triggered,
+            }))?
+        );
     }
 
     Ok(())
@@ -1476,7 +1665,11 @@ fn cleanup_old_statusline_caches(context_dir: &std::path::Path) {
                             if age > max_age {
                                 let path = entry.path();
                                 if let Err(e) = std::fs::remove_file(&path) {
-                                    tracing::warn!("Failed to cleanup old file {}: {}", path.display(), e);
+                                    tracing::warn!(
+                                        "Failed to cleanup old file {}: {}",
+                                        path.display(),
+                                        e
+                                    );
                                 }
                             }
                         }

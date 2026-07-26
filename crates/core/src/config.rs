@@ -175,17 +175,12 @@ fn default_statusline_format() -> String {
 }
 
 /// 触发模式：百分比或绝对 token 数
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Hash)]
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Hash)]
 #[serde(rename_all = "snake_case")]
 pub enum TriggerMode {
+    #[default]
     Percentage,
     Absolute,
-}
-
-impl Default for TriggerMode {
-    fn default() -> Self {
-        TriggerMode::Percentage
-    }
 }
 
 impl TriggerMode {
@@ -278,13 +273,16 @@ pub fn validate_statusline_config(config: &StatuslineConfig) -> Vec<String> {
 
     if config.backup_trigger_mode == TriggerMode::Absolute && config.backup_threshold_tokens == 0 {
         errors.push(
-            "backup_trigger_mode = absolute 但 backup_threshold_tokens = 0（未设置绝对阈值）".to_string()
+            "backup_trigger_mode = absolute 但 backup_threshold_tokens = 0（未设置绝对阈值）"
+                .to_string(),
         );
     }
 
-    if config.compact_trigger_mode == TriggerMode::Absolute && config.compact_threshold_tokens == 0 {
+    if config.compact_trigger_mode == TriggerMode::Absolute && config.compact_threshold_tokens == 0
+    {
         errors.push(
-            "compact_trigger_mode = absolute 但 compact_threshold_tokens = 0（未设置绝对阈值）".to_string()
+            "compact_trigger_mode = absolute 但 compact_threshold_tokens = 0（未设置绝对阈值）"
+                .to_string(),
         );
     }
 
@@ -366,7 +364,7 @@ pub struct PluginsConfig {
 }
 
 fn default_plugins_dir() -> Option<String> {
-    None  // 由代码逻辑在运行时补充默认值
+    None // 由代码逻辑在运行时补充默认值
 }
 
 impl CompassRc {
@@ -474,7 +472,10 @@ mod tests {
     #[test]
     fn test_config_loads_zones() {
         let config = CompassRc::default_for_project("test");
-        assert_eq!(config.rules.zones, vec!["identity", "workflow", "constraints", "context", "domains"]);
+        assert_eq!(
+            config.rules.zones,
+            vec!["identity", "workflow", "constraints", "context", "domains"]
+        );
     }
 
     #[test]
@@ -544,7 +545,9 @@ mod tests {
         };
         let errors = validate_statusline_config(&config);
         assert!(!errors.is_empty());
-        assert!(errors.iter().any(|e| e.contains("compact_threshold_tokens")));
+        assert!(errors
+            .iter()
+            .any(|e| e.contains("compact_threshold_tokens")));
     }
 
     #[test]

@@ -51,17 +51,19 @@ pub fn list_rules(rule_set: &RuleSet, zone: Option<Zone>) -> Vec<RuleSummary> {
 
 /// 获取单条规则详情
 pub fn get_rule(rule_set: &RuleSet, rule_id: &str) -> Result<RuleDetail> {
-    let fm = rule_set
-        .get_by_id(rule_id)
-        .ok_or_else(|| crate::error::CoreError::ConfigParseFailed {
-            reason: format!("规则 '{}' 不存在", rule_id),
-        })?;
+    let fm =
+        rule_set
+            .get_by_id(rule_id)
+            .ok_or_else(|| crate::error::CoreError::ConfigParseFailed {
+                reason: format!("规则 '{}' 不存在", rule_id),
+            })?;
 
-    let path = rule_set
-        .get_path(rule_id)
-        .ok_or_else(|| crate::error::CoreError::ConfigParseFailed {
-            reason: format!("规则 '{}' 的文件路径未找到", rule_id),
-        })?;
+    let path =
+        rule_set
+            .get_path(rule_id)
+            .ok_or_else(|| crate::error::CoreError::ConfigParseFailed {
+                reason: format!("规则 '{}' 的文件路径未找到", rule_id),
+            })?;
 
     // 读取文件并提取正文
     let content = std::fs::read_to_string(path)?;

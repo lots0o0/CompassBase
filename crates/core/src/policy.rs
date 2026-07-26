@@ -6,7 +6,7 @@
 use chrono::Utc;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
-use sha2::{Sha256, Digest};
+use sha2::{Digest, Sha256};
 use std::path::Path;
 
 use crate::check::RuleSet;
@@ -350,9 +350,8 @@ pub fn save_bundle(bundle: &PolicyBundle, path: &Path) -> Result<()> {
 
 /// 从文件加载策略包
 pub fn load_bundle(path: &Path) -> Result<PolicyBundle> {
-    let content = std::fs::read_to_string(path).map_err(|e| CoreError::Io(e))?;
-    let bundle: PolicyBundle =
-        serde_json::from_str(&content).map_err(|e| CoreError::Json(e))?;
+    let content = std::fs::read_to_string(path).map_err(CoreError::Io)?;
+    let bundle: PolicyBundle = serde_json::from_str(&content).map_err(CoreError::Json)?;
 
     // 验证校验和
     let mut all_content = String::new();
@@ -401,13 +400,11 @@ mod tests {
                 rule_count: 2,
                 checksum: "sha256:abc123".to_string(),
             },
-            rules: vec![
-                PolicyRuleEntry {
-                    zone: "identity".to_string(),
-                    filename: "team-conventions.md".to_string(),
-                    content: "---\nid: team-conventions\n---\n\n# Hello".to_string(),
-                },
-            ],
+            rules: vec![PolicyRuleEntry {
+                zone: "identity".to_string(),
+                filename: "team-conventions.md".to_string(),
+                content: "---\nid: team-conventions\n---\n\n# Hello".to_string(),
+            }],
         };
 
         let json = serde_json::to_string_pretty(&bundle).unwrap();
@@ -483,6 +480,9 @@ mod tests {
     fn test_policy_apply_status_as_str() {
         assert_eq!(PolicyApplyStatus::Created.as_str(), "created");
         assert_eq!(PolicyApplyStatus::Updated.as_str(), "updated");
-        assert_eq!(PolicyApplyStatus::SkippedExisting.as_str(), "skipped_existing");
+        assert_eq!(
+            PolicyApplyStatus::SkippedExisting.as_str(),
+            "skipped_existing"
+        );
     }
 }

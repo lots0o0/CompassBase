@@ -6,10 +6,10 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use std::path::Path;
 
+use crate::check::RuleSet;
 use crate::config::CompassRc;
 use crate::error::{CoreError, Result};
 use crate::frontmatter::Zone;
-use crate::check::RuleSet;
 use crate::OUTPUT_VERSION;
 
 /// MCP 工具使用指引，追加到生成的 CLAUDE.md 末尾
@@ -119,7 +119,10 @@ pub fn sync_rules(
     // 检查 agent 是否受支持
     if !config.sync.supported_agents.contains(&agent.to_string()) {
         return Err(CoreError::ConfigParseFailed {
-            reason: format!("不支持的 Agent: {}。支持的 Agent: {:?}", agent, config.sync.supported_agents),
+            reason: format!(
+                "不支持的 Agent: {}。支持的 Agent: {:?}",
+                agent, config.sync.supported_agents
+            ),
         });
     }
 
@@ -147,14 +150,18 @@ pub fn sync_rules(
         output_content.push_str(&format!("{}\n\n", section.header));
 
         for zone_name in &section.source_zones {
-            let zone = Zone::from_str_unchecked(zone_name)
-                .ok_or_else(|| CoreError::ConfigParseFailed {
+            let zone = Zone::from_str_unchecked(zone_name).ok_or_else(|| {
+                CoreError::ConfigParseFailed {
                     reason: format!("无效的分区名称: {}", zone_name),
-                })?;
+                }
+            })?;
 
             for rule in rule_set.get_by_zone(zone) {
                 // 检查是否为私有文件
-                let is_private = config.rules.private_zone.starts_with(&format!("{}/", zone_name))
+                let is_private = config
+                    .rules
+                    .private_zone
+                    .starts_with(&format!("{}/", zone_name))
                     || config.rules.private_zone.contains(&rule.id);
 
                 if is_private && config.sync.filter_private {
@@ -216,7 +223,11 @@ pub fn sync_rules(
 
     generated_files.push(GeneratedFile {
         target_path,
-        source_zones: mapping.sections.iter().flat_map(|s| s.source_zones.clone()).collect(),
+        source_zones: mapping
+            .sections
+            .iter()
+            .flat_map(|s| s.source_zones.clone())
+            .collect(),
         source_rules: Some(total_rules),
         status,
         skipped_rules: if skipped_rules.is_empty() {
@@ -335,6 +346,9 @@ mod tests {
         assert_eq!(extract_body(content), Some("# Hello\nWorld".to_string()));
 
         let content_no_fm = "# Hello\nWorld";
-        assert_eq!(extract_body(content_no_fm), Some("# Hello\nWorld".to_string()));
+        assert_eq!(
+            extract_body(content_no_fm),
+            Some("# Hello\nWorld".to_string())
+        );
     }
 }

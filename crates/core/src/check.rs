@@ -255,8 +255,20 @@ impl CheckEngine {
                         detect_type: "keyword_cross_reference".into(),
                         source_zones: vec!["identity".into(), "constraints".into()],
                         keyword_groups: vec![
-                            vec!["TypeScript".into(), "JavaScript".into(), "ES5".into(), "ES6".into(), "CommonJS".into(), "ESM".into()],
-                            vec!["React".into(), "Vue".into(), "Angular".into(), "Svelte".into()],
+                            vec![
+                                "TypeScript".into(),
+                                "JavaScript".into(),
+                                "ES5".into(),
+                                "ES6".into(),
+                                "CommonJS".into(),
+                                "ESM".into(),
+                            ],
+                            vec![
+                                "React".into(),
+                                "Vue".into(),
+                                "Angular".into(),
+                                "Svelte".into(),
+                            ],
                             vec!["Rust".into(), "Go".into(), "C++".into()],
                             vec!["npm".into(), "yarn".into(), "pnpm".into(), "bun".into()],
                         ],
@@ -329,9 +341,18 @@ impl CheckEngine {
         results.extend(self.check_frontmatter_validation(rule_set));
 
         // 统计
-        let errors = results.iter().filter(|r| r.severity == Severity::Error).count();
-        let warnings = results.iter().filter(|r| r.severity == Severity::Warning).count();
-        let info = results.iter().filter(|r| r.severity == Severity::Info).count();
+        let errors = results
+            .iter()
+            .filter(|r| r.severity == Severity::Error)
+            .count();
+        let warnings = results
+            .iter()
+            .filter(|r| r.severity == Severity::Warning)
+            .count();
+        let info = results
+            .iter()
+            .filter(|r| r.severity == Severity::Info)
+            .count();
 
         CheckOutput {
             version: OUTPUT_VERSION.to_string(),
@@ -345,9 +366,7 @@ impl CheckEngine {
                 errors,
                 warnings,
                 info,
-                zones_scanned: Some(
-                    Zone::all().iter().map(|z| z.to_string()).collect(),
-                ),
+                zones_scanned: Some(Zone::all().iter().map(|z| z.to_string()).collect()),
             },
             results,
             duration_ms: Some(start.elapsed().as_millis() as u64),
@@ -371,10 +390,7 @@ impl CheckEngine {
                         rule_id: "missing-dependency".to_string(),
                         severity: Severity::Warning,
                         check_type: CheckType::ReferenceCompleteness,
-                        message: format!(
-                            "规则 '{}' 依赖的规则 '{}' 不存在",
-                            rule.id, dep_id
-                        ),
+                        message: format!("规则 '{}' 依赖的规则 '{}' 不存在", rule.id, dep_id),
                         sources: Some(vec![CheckSource {
                             file: path,
                             zone: rule.zone.to_string(),
@@ -565,10 +581,7 @@ impl CheckEngine {
                         rule_id: "review-expired".to_string(),
                         severity: Severity::Warning,
                         check_type: CheckType::ReferenceCompleteness,
-                        message: format!(
-                            "规则 '{}' 的复核日期 {} 已过期",
-                            rule.id, review_after
-                        ),
+                        message: format!("规则 '{}' 的复核日期 {} 已过期", rule.id, review_after),
                         sources: Some(vec![CheckSource {
                             file: path,
                             zone: rule.zone.to_string(),
@@ -606,9 +619,7 @@ impl CheckEngine {
                                     check_type: CheckType::ReferenceCompleteness,
                                     message: format!(
                                         "规则 '{}' 的 zone 字段为 '{}'，但文件位于 '{}' 目录",
-                                        rule.id,
-                                        rule.zone,
-                                        dir_zone
+                                        rule.id, rule.zone, dir_zone
                                     ),
                                     sources: Some(vec![CheckSource {
                                         file: path.to_string_lossy().to_string(),
@@ -639,9 +650,7 @@ impl CheckEngine {
 
         for rule in rule_set.all_rules() {
             if let Some(path) = rule_set.get_path(&rule.id) {
-                seen.entry(rule.id.clone())
-                    .or_default()
-                    .push(path.clone());
+                seen.entry(rule.id.clone()).or_default().push(path.clone());
             }
         }
 
@@ -651,10 +660,15 @@ impl CheckEngine {
                     rule_id: "duplicate-id".to_string(),
                     severity: Severity::Error,
                     check_type: CheckType::ReferenceCompleteness,
-                    message: format!("规则 ID '{}' 在多个文件中重复: {}", id,
-                        paths.iter().map(|p| p.to_string_lossy().to_string())
+                    message: format!(
+                        "规则 ID '{}' 在多个文件中重复: {}",
+                        id,
+                        paths
+                            .iter()
+                            .map(|p| p.to_string_lossy().to_string())
                             .collect::<Vec<_>>()
-                            .join(", ")),
+                            .join(", ")
+                    ),
                     sources: None,
                     suggestion: Some("每个规则 ID 必须全局唯一，请修改重复的 ID".to_string()),
                 });
@@ -734,10 +748,7 @@ impl CheckEngine {
                         range: None,
                         missing_id: None,
                     }]),
-                    suggestion: Some(format!(
-                        "有效的 Agent ID: {}",
-                        crate::AGENT_IDS.join(", ")
-                    )),
+                    suggestion: Some(format!("有效的 Agent ID: {}", crate::AGENT_IDS.join(", "))),
                 });
             }
         }
@@ -772,10 +783,10 @@ impl RuleParser {
         _zone: Zone,
         rules: &mut Vec<(Frontmatter, PathBuf)>,
     ) -> Result<()> {
-        let entries = std::fs::read_dir(dir).map_err(|e| CoreError::Io(e))?;
+        let entries = std::fs::read_dir(dir).map_err(CoreError::Io)?;
 
         for entry in entries {
-            let entry = entry.map_err(|e| CoreError::Io(e))?;
+            let entry = entry.map_err(CoreError::Io)?;
             let path = entry.path();
 
             // 只处理 .md 文件
@@ -883,21 +894,19 @@ Some content.
 
     #[test]
     fn test_missing_dependency_detection() {
-        let rules = vec![
-            (
-                Frontmatter {
-                    id: "rule-a".into(),
-                    zone: Zone::Constraints,
-                    priority: 1,
-                    scope: Scope::Always,
-                    version: 1,
-                    last_modified: "2026-07-19".into(),
-                    depends_on: vec!["nonexistent-rule".into()],
-                    ..Default::default()
-                },
-                PathBuf::from("constraints/rule-a.md"),
-            ),
-        ];
+        let rules = vec![(
+            Frontmatter {
+                id: "rule-a".into(),
+                zone: Zone::Constraints,
+                priority: 1,
+                scope: Scope::Always,
+                version: 1,
+                last_modified: "2026-07-19".into(),
+                depends_on: vec!["nonexistent-rule".into()],
+                ..Default::default()
+            },
+            PathBuf::from("constraints/rule-a.md"),
+        )];
 
         let rule_set = RuleSet::new(rules);
         let engine = CheckEngine::with_builtin_rules();

@@ -46,7 +46,10 @@ impl CompassBaseServer {
         }
     }
 
-    #[tool(name = "compassbase_check", description = "Run rule conflict detection for a CompassBase project")]
+    #[tool(
+        name = "compassbase_check",
+        description = "Run rule conflict detection for a CompassBase project"
+    )]
     async fn compassbase_check(
         &self,
         Parameters(params): Parameters<CheckParams>,
@@ -54,10 +57,8 @@ impl CompassBaseServer {
         let project_dir = self.resolve_project_dir(params.project_dir.as_deref());
         let compassbase_dir = project_dir.join("CompassBase");
 
-        let config = CompassRc::load_from_dir(&compassbase_dir)
-            .map_err(core_error_to_mcp)?;
-        let rule_set = RuleParser::parse_dir(&compassbase_dir)
-            .map_err(core_error_to_mcp)?;
+        let config = CompassRc::load_from_dir(&compassbase_dir).map_err(core_error_to_mcp)?;
+        let rule_set = RuleParser::parse_dir(&compassbase_dir).map_err(core_error_to_mcp)?;
 
         let engine = CheckEngine::with_builtin_rules();
         let output = engine.check(
@@ -69,7 +70,10 @@ impl CompassBaseServer {
         Ok(Json(output))
     }
 
-    #[tool(name = "compassbase_status", description = "Get context status and health for a CompassBase project")]
+    #[tool(
+        name = "compassbase_status",
+        description = "Get context status and health for a CompassBase project"
+    )]
     async fn compassbase_status(
         &self,
         Parameters(params): Parameters<StatusParams>,
@@ -77,10 +81,8 @@ impl CompassBaseServer {
         let project_dir = self.resolve_project_dir(params.project_dir.as_deref());
         let compassbase_dir = project_dir.join("CompassBase");
 
-        let config = CompassRc::load_from_dir(&compassbase_dir)
-            .map_err(core_error_to_mcp)?;
-        let rule_set = RuleParser::parse_dir(&compassbase_dir)
-            .map_err(core_error_to_mcp)?;
+        let config = CompassRc::load_from_dir(&compassbase_dir).map_err(core_error_to_mcp)?;
+        let rule_set = RuleParser::parse_dir(&compassbase_dir).map_err(core_error_to_mcp)?;
 
         let output = compassbase_core::status::compute_status(&config, &rule_set, &project_dir)
             .map_err(core_error_to_mcp)?;
@@ -88,7 +90,10 @@ impl CompassBaseServer {
         Ok(Json(output))
     }
 
-    #[tool(name = "compassbase_backup", description = "Create a snapshot or list snapshots for a CompassBase project")]
+    #[tool(
+        name = "compassbase_backup",
+        description = "Create a snapshot or list snapshots for a CompassBase project"
+    )]
     async fn compassbase_backup(
         &self,
         Parameters(params): Parameters<BackupParams>,
@@ -96,8 +101,7 @@ impl CompassBaseServer {
         let project_dir = self.resolve_project_dir(params.project_dir.as_deref());
         let compassbase_dir = project_dir.join("CompassBase");
 
-        let config = CompassRc::load_from_dir(&compassbase_dir)
-            .map_err(core_error_to_mcp)?;
+        let config = CompassRc::load_from_dir(&compassbase_dir).map_err(core_error_to_mcp)?;
 
         let action = params.action.as_deref().unwrap_or("create");
 
@@ -109,9 +113,13 @@ impl CompassBaseServer {
                     version: compassbase_core::OUTPUT_VERSION.to_string(),
                     snapshots,
                 };
-                let value = serde_json::to_value(&list_output)
-                    .map_err(|e| rmcp::ErrorData::internal_error(format!("Serialization error: {}", e), None))?;
-                Ok(Json(BackupOutput { action: "list".to_string(), result: value }))
+                let value = serde_json::to_value(&list_output).map_err(|e| {
+                    rmcp::ErrorData::internal_error(format!("Serialization error: {}", e), None)
+                })?;
+                Ok(Json(BackupOutput {
+                    action: "list".to_string(),
+                    result: value,
+                }))
             }
             _ => {
                 // "create" or default
@@ -132,16 +140,29 @@ impl CompassBaseServer {
                     },
                     next_actions: vec![],
                 };
-                let output = compassbase_core::backup::create_backup(&config, &project_dir, sections, force, compassbase_core::backup::TriggerType::Manual)
-                    .map_err(core_error_to_mcp)?;
-                let value = serde_json::to_value(&output)
-                    .map_err(|e| rmcp::ErrorData::internal_error(format!("Serialization error: {}", e), None))?;
-                Ok(Json(BackupOutput { action: "create".to_string(), result: value }))
+                let output = compassbase_core::backup::create_backup(
+                    &config,
+                    &project_dir,
+                    sections,
+                    force,
+                    compassbase_core::backup::TriggerType::Manual,
+                )
+                .map_err(core_error_to_mcp)?;
+                let value = serde_json::to_value(&output).map_err(|e| {
+                    rmcp::ErrorData::internal_error(format!("Serialization error: {}", e), None)
+                })?;
+                Ok(Json(BackupOutput {
+                    action: "create".to_string(),
+                    result: value,
+                }))
             }
         }
     }
 
-    #[tool(name = "compassbase_sync", description = "Sync CompassBase rules to a target agent")]
+    #[tool(
+        name = "compassbase_sync",
+        description = "Sync CompassBase rules to a target agent"
+    )]
     async fn compassbase_sync(
         &self,
         Parameters(params): Parameters<SyncParams>,
@@ -149,10 +170,8 @@ impl CompassBaseServer {
         let project_dir = self.resolve_project_dir(params.project_dir.as_deref());
         let compassbase_dir = project_dir.join("CompassBase");
 
-        let config = CompassRc::load_from_dir(&compassbase_dir)
-            .map_err(core_error_to_mcp)?;
-        let rule_set = RuleParser::parse_dir(&compassbase_dir)
-            .map_err(core_error_to_mcp)?;
+        let config = CompassRc::load_from_dir(&compassbase_dir).map_err(core_error_to_mcp)?;
+        let rule_set = RuleParser::parse_dir(&compassbase_dir).map_err(core_error_to_mcp)?;
 
         let dry_run = params.dry_run.unwrap_or(false);
         let output = compassbase_core::sync::sync_rules(
@@ -167,7 +186,10 @@ impl CompassBaseServer {
         Ok(Json(output))
     }
 
-    #[tool(name = "compassbase_list_rules", description = "List all rules in a CompassBase project, optionally filtered by zone")]
+    #[tool(
+        name = "compassbase_list_rules",
+        description = "List all rules in a CompassBase project, optionally filtered by zone"
+    )]
     async fn compassbase_list_rules(
         &self,
         Parameters(params): Parameters<ListRulesParams>,
@@ -175,19 +197,22 @@ impl CompassBaseServer {
         let project_dir = self.resolve_project_dir(params.project_dir.as_deref());
         let compassbase_dir = project_dir.join("CompassBase");
 
-        let _config = CompassRc::load_from_dir(&compassbase_dir)
-            .map_err(core_error_to_mcp)?;
-        let rule_set = RuleParser::parse_dir(&compassbase_dir)
-            .map_err(core_error_to_mcp)?;
+        let _config = CompassRc::load_from_dir(&compassbase_dir).map_err(core_error_to_mcp)?;
+        let rule_set = RuleParser::parse_dir(&compassbase_dir).map_err(core_error_to_mcp)?;
 
-        let zone = params.zone.as_deref()
+        let zone = params
+            .zone
+            .as_deref()
             .and_then(compassbase_core::frontmatter::Zone::from_str_unchecked);
 
         let rules = query::list_rules(&rule_set, zone);
         Ok(Json(ListRulesOutput { rules }))
     }
 
-    #[tool(name = "compassbase_get_rule", description = "Get a single rule by ID with full details")]
+    #[tool(
+        name = "compassbase_get_rule",
+        description = "Get a single rule by ID with full details"
+    )]
     async fn compassbase_get_rule(
         &self,
         Parameters(params): Parameters<GetRuleParams>,
@@ -195,18 +220,18 @@ impl CompassBaseServer {
         let project_dir = self.resolve_project_dir(params.project_dir.as_deref());
         let compassbase_dir = project_dir.join("CompassBase");
 
-        let _config = CompassRc::load_from_dir(&compassbase_dir)
-            .map_err(core_error_to_mcp)?;
-        let rule_set = RuleParser::parse_dir(&compassbase_dir)
-            .map_err(core_error_to_mcp)?;
+        let _config = CompassRc::load_from_dir(&compassbase_dir).map_err(core_error_to_mcp)?;
+        let rule_set = RuleParser::parse_dir(&compassbase_dir).map_err(core_error_to_mcp)?;
 
-        let detail = query::get_rule(&rule_set, &params.rule_id)
-            .map_err(core_error_to_mcp)?;
+        let detail = query::get_rule(&rule_set, &params.rule_id).map_err(core_error_to_mcp)?;
 
         Ok(Json(detail))
     }
 
-    #[tool(name = "compassbase_plugin_list", description = "List all plugins and their states")]
+    #[tool(
+        name = "compassbase_plugin_list",
+        description = "List all plugins and their states"
+    )]
     async fn compassbase_plugin_list(
         &self,
         Parameters(_params): Parameters<PluginListParams>,
@@ -218,7 +243,10 @@ impl CompassBaseServer {
         Ok(Json(PluginListOutput { plugins }))
     }
 
-    #[tool(name = "compassbase_plugin_call", description = "Call a plugin-provided tool")]
+    #[tool(
+        name = "compassbase_plugin_call",
+        description = "Call a plugin-provided tool"
+    )]
     async fn compassbase_plugin_call(
         &self,
         Parameters(params): Parameters<PluginCallParams>,
@@ -230,12 +258,18 @@ impl CompassBaseServer {
         let tool_params = params.params.unwrap_or(serde_json::Value::Null);
         let result = manager
             .call_tool(&params.plugin_name, &params.tool_name, tool_params)
-            .map_err(|e| plugin_error_to_mcp(e))?;
+            .map_err(plugin_error_to_mcp)?;
 
-        Ok(Json(PluginCallOutput { success: true, result }))
+        Ok(Json(PluginCallOutput {
+            success: true,
+            result,
+        }))
     }
 
-    #[tool(name = "compassbase_audit", description = "Query audit log for a CompassBase project")]
+    #[tool(
+        name = "compassbase_audit",
+        description = "Query audit log for a CompassBase project"
+    )]
     async fn compassbase_audit(
         &self,
         Parameters(params): Parameters<AuditParams>,
@@ -243,7 +277,8 @@ impl CompassBaseServer {
         let project_dir = self.resolve_project_dir(params.project_dir.as_deref());
 
         let filters = compassbase_core::audit::AuditFilters {
-            event_type: params.event_type
+            event_type: params
+                .event_type
                 .as_deref()
                 .and_then(compassbase_core::audit::AuditEventType::from_str_unchecked),
             since: params.since,
@@ -256,7 +291,10 @@ impl CompassBaseServer {
         Ok(Json(AuditOutput { entries }))
     }
 
-    #[tool(name = "compassbase_statusline_ingest", description = "Process statusLine data for a session, checking thresholds and triggering backup/compact as needed")]
+    #[tool(
+        name = "compassbase_statusline_ingest",
+        description = "Process statusLine data for a session, checking thresholds and triggering backup/compact as needed"
+    )]
     async fn compassbase_statusline_ingest(
         &self,
         Parameters(params): Parameters<StatuslineIngestParams>,
@@ -264,8 +302,7 @@ impl CompassBaseServer {
         let project_dir = self.resolve_project_dir(params.project_dir.as_deref());
         let compassbase_dir = project_dir.join("CompassBase");
 
-        let config = CompassRc::load_from_dir(&compassbase_dir)
-            .map_err(core_error_to_mcp)?;
+        let config = CompassRc::load_from_dir(&compassbase_dir).map_err(core_error_to_mcp)?;
 
         let context_dir = project_dir.join("CompassBase").join("context");
         let cache_file = context_dir.join(format!("statusline-cache-{}.json", params.session_id));
@@ -281,22 +318,35 @@ impl CompassBaseServer {
             }));
         }
 
-        let cache_content = std::fs::read_to_string(&cache_file)
-            .map_err(|e| rmcp::ErrorData::internal_error(format!("Failed to read cache: {}", e), None))?;
-        let cache_json: serde_json::Value = serde_json::from_str(&cache_content)
-            .map_err(|e| rmcp::ErrorData::internal_error(format!("Failed to parse cache: {}", e), None))?;
+        let cache_content = std::fs::read_to_string(&cache_file).map_err(|e| {
+            rmcp::ErrorData::internal_error(format!("Failed to read cache: {}", e), None)
+        })?;
+        let cache_json: serde_json::Value = serde_json::from_str(&cache_content).map_err(|e| {
+            rmcp::ErrorData::internal_error(format!("Failed to parse cache: {}", e), None)
+        })?;
 
         let cw = cache_json.get("context_window");
-        let used_percentage = cw.and_then(|v| v.get("used_percentage")).and_then(|v| v.as_f64()).unwrap_or(0.0);
-        let total_input_tokens: u64 = cw.and_then(|v| v.get("total_input_tokens")).and_then(|v| v.as_u64()).unwrap_or(0);
-        let context_window_size: u64 = cw.and_then(|v| v.get("context_window_size")).and_then(|v| v.as_u64()).unwrap_or(200_000);
+        let used_percentage = cw
+            .and_then(|v| v.get("used_percentage"))
+            .and_then(|v| v.as_f64())
+            .unwrap_or(0.0);
+        let total_input_tokens: u64 = cw
+            .and_then(|v| v.get("total_input_tokens"))
+            .and_then(|v| v.as_u64())
+            .unwrap_or(0);
+        let context_window_size: u64 = cw
+            .and_then(|v| v.get("context_window_size"))
+            .and_then(|v| v.as_u64())
+            .unwrap_or(200_000);
 
         // Check backup threshold
         let backup_threshold_value: u64 = match config.status.statusline.backup_trigger_mode {
             compassbase_core::config::TriggerMode::Percentage => {
                 (context_window_size as f64 * config.status.statusline.backup_threshold) as u64
             }
-            compassbase_core::config::TriggerMode::Absolute => config.status.statusline.backup_threshold_tokens,
+            compassbase_core::config::TriggerMode::Absolute => {
+                config.status.statusline.backup_threshold_tokens
+            }
         };
 
         let backup_marker_file = context_dir.join(format!(".backup-marker-{}", params.session_id));
@@ -320,12 +370,15 @@ impl CompassBaseServer {
                 next_actions: vec![],
             };
 
-            match compassbase_core::backup::create_backup(&config, &project_dir, sections, false, compassbase_core::backup::TriggerType::PreCompact) {
-                Ok(output) => {
-                    let _ = std::fs::write(&backup_marker_file, output.snapshot.id.clone());
-                    backup_triggered = true;
-                }
-                Err(_) => {}
+            if let Ok(output) = compassbase_core::backup::create_backup(
+                &config,
+                &project_dir,
+                sections,
+                false,
+                compassbase_core::backup::TriggerType::PreCompact,
+            ) {
+                let _ = std::fs::write(&backup_marker_file, output.snapshot.id.clone());
+                backup_triggered = true;
             }
         }
 
@@ -336,10 +389,13 @@ impl CompassBaseServer {
                 compassbase_core::config::TriggerMode::Percentage => {
                     (context_window_size as f64 * config.status.statusline.compact_threshold) as u64
                 }
-                compassbase_core::config::TriggerMode::Absolute => config.status.statusline.compact_threshold_tokens,
+                compassbase_core::config::TriggerMode::Absolute => {
+                    config.status.statusline.compact_threshold_tokens
+                }
             };
 
-            let compact_marker_file = context_dir.join(format!(".compact-marker-{}", params.session_id));
+            let compact_marker_file =
+                context_dir.join(format!(".compact-marker-{}", params.session_id));
             if total_input_tokens >= compact_threshold_value && !compact_marker_file.exists() {
                 compact_triggered = true;
                 let _ = std::fs::write(&compact_marker_file, format!("{}", total_input_tokens));
@@ -356,7 +412,10 @@ impl CompassBaseServer {
         }))
     }
 
-    #[tool(name = "compassbase_check_compact", description = "Check if context compaction is recommended based on current usage thresholds")]
+    #[tool(
+        name = "compassbase_check_compact",
+        description = "Check if context compaction is recommended based on current usage thresholds"
+    )]
     async fn compassbase_check_compact(
         &self,
         Parameters(params): Parameters<CheckCompactParams>,
@@ -364,33 +423,47 @@ impl CompassBaseServer {
         let project_dir = self.resolve_project_dir(params.project_dir.as_deref());
         let compassbase_dir = project_dir.join("CompassBase");
 
-        let config = CompassRc::load_from_dir(&compassbase_dir)
-            .map_err(core_error_to_mcp)?;
+        let config = CompassRc::load_from_dir(&compassbase_dir).map_err(core_error_to_mcp)?;
 
         // Read latest statusline cache
         let context_cache = compassbase_core::status::read_statusline_cache(&project_dir);
 
-        let (current_usage, compact_threshold, compact_recommended) = if let Some(cache) = context_cache {
-            if let Some(real) = compassbase_core::status::parse_statusline_data(&cache) {
-                let compact_threshold_value: u64 = match config.status.statusline.compact_trigger_mode {
-                    compassbase_core::config::TriggerMode::Percentage => {
-                        (real.context_window_size as f64 * config.status.statusline.compact_threshold) as u64
-                    }
-                    compassbase_core::config::TriggerMode::Absolute => config.status.statusline.compact_threshold_tokens,
-                };
-                (Some(real.total_input_tokens), compact_threshold_value, real.total_input_tokens >= compact_threshold_value)
+        let (current_usage, compact_threshold, compact_recommended) =
+            if let Some(cache) = context_cache {
+                if let Some(real) = compassbase_core::status::parse_statusline_data(&cache) {
+                    let compact_threshold_value: u64 =
+                        match config.status.statusline.compact_trigger_mode {
+                            compassbase_core::config::TriggerMode::Percentage => {
+                                (real.context_window_size as f64
+                                    * config.status.statusline.compact_threshold)
+                                    as u64
+                            }
+                            compassbase_core::config::TriggerMode::Absolute => {
+                                config.status.statusline.compact_threshold_tokens
+                            }
+                        };
+                    (
+                        Some(real.total_input_tokens),
+                        compact_threshold_value,
+                        real.total_input_tokens >= compact_threshold_value,
+                    )
+                } else {
+                    (None, 0u64, false)
+                }
             } else {
                 (None, 0u64, false)
-            }
-        } else {
-            (None, 0u64, false)
-        };
+            };
 
         Ok(Json(CheckCompactOutput {
             compact_recommended,
             compact_threshold,
             current_usage,
-            trigger_mode: config.status.statusline.compact_trigger_mode.as_str().to_string(),
+            trigger_mode: config
+                .status
+                .statusline
+                .compact_trigger_mode
+                .as_str()
+                .to_string(),
             auto_compact: config.status.statusline.auto_compact,
         }))
     }
@@ -414,7 +487,10 @@ pub fn run_stdio_server(project_dir: PathBuf) -> anyhow::Result<()> {
                         manager
                     }
                     Err(e) => {
-                        tracing::warn!("Plugin manager initialization failed (plugins disabled): {}", e);
+                        tracing::warn!(
+                            "Plugin manager initialization failed (plugins disabled): {}",
+                            e
+                        );
                         // 创建空的 PluginManager
                         let empty_config = CompassRc::default_for_project("unknown");
                         PluginManager::new(&project_dir, &empty_config)?
@@ -466,19 +542,20 @@ pub fn run_sse_server(project_dir: PathBuf, port: u16) -> anyhow::Result<()> {
     let plugin_manager = {
         let compassbase_dir = project_dir.join("CompassBase");
         match CompassRc::load_from_dir(&compassbase_dir) {
-            Ok(config) => {
-                match PluginManager::new(&project_dir, &config) {
-                    Ok(manager) => {
-                        tracing::info!("Plugin manager initialized");
-                        manager
-                    }
-                    Err(e) => {
-                        tracing::warn!("Plugin manager initialization failed (plugins disabled): {}", e);
-                        let empty_config = CompassRc::default_for_project("unknown");
-                        PluginManager::new(&project_dir, &empty_config)?
-                    }
+            Ok(config) => match PluginManager::new(&project_dir, &config) {
+                Ok(manager) => {
+                    tracing::info!("Plugin manager initialized");
+                    manager
                 }
-            }
+                Err(e) => {
+                    tracing::warn!(
+                        "Plugin manager initialization failed (plugins disabled): {}",
+                        e
+                    );
+                    let empty_config = CompassRc::default_for_project("unknown");
+                    PluginManager::new(&project_dir, &empty_config)?
+                }
+            },
             Err(_) => {
                 tracing::info!("Project not initialized, plugin manager running empty");
                 let empty_config = CompassRc::default_for_project("unknown");
@@ -489,8 +566,7 @@ pub fn run_sse_server(project_dir: PathBuf, port: u16) -> anyhow::Result<()> {
 
     rt.block_on(async move {
         use rmcp::transport::streamable_http_server::{
-            StreamableHttpServerConfig, StreamableHttpService,
-            session::local::LocalSessionManager,
+            StreamableHttpServerConfig, StreamableHttpService, session::local::LocalSessionManager,
         };
 
         let server = CompassBaseServer {
@@ -498,8 +574,7 @@ pub fn run_sse_server(project_dir: PathBuf, port: u16) -> anyhow::Result<()> {
             plugin_manager: Arc::new(Mutex::new(plugin_manager)),
         };
 
-        let config = StreamableHttpServerConfig::default()
-            .with_stateful_mode(true);
+        let config = StreamableHttpServerConfig::default().with_stateful_mode(true);
 
         let service = StreamableHttpService::new(
             move || Ok(server.clone()),
@@ -507,15 +582,20 @@ pub fn run_sse_server(project_dir: PathBuf, port: u16) -> anyhow::Result<()> {
             config,
         );
 
-        let app = axum::Router::new()
-            .nest_service("/mcp", service);
+        let app = axum::Router::new().nest_service("/mcp", service);
 
         let listener = tokio::net::TcpListener::bind(format!("127.0.0.1:{}", port))
             .await
             .map_err(|e| anyhow::anyhow!("Failed to bind port {}: {}", port, e))?;
 
-        tracing::info!("CompassBase MCP Server starting (SSE/HTTP mode on port {})", port);
-        eprintln!("🚀 CompassBase MCP Server listening on http://127.0.0.1:{}/mcp", port);
+        tracing::info!(
+            "CompassBase MCP Server starting (SSE/HTTP mode on port {})",
+            port
+        );
+        eprintln!(
+            "🚀 CompassBase MCP Server listening on http://127.0.0.1:{}/mcp",
+            port
+        );
 
         axum::serve(listener, app)
             .await

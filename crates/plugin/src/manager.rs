@@ -132,7 +132,11 @@ impl PluginManager {
             // 发送初始化上下文
             let context = PluginContext {
                 project_dir: self.project_dir.to_string_lossy().to_string(),
-                compassbase_dir: self.project_dir.join("CompassBase").to_string_lossy().to_string(),
+                compassbase_dir: self
+                    .project_dir
+                    .join("CompassBase")
+                    .to_string_lossy()
+                    .to_string(),
                 core_version: compassbase_core::OUTPUT_VERSION.to_string(),
                 enabled_zones: instance.manifest.permissions.read_zones.clone(),
             };
@@ -238,7 +242,8 @@ impl PluginManager {
         let mut results = HashMap::new();
 
         // 收集需要检查的插件名称
-        let names: Vec<String> = self.plugins
+        let names: Vec<String> = self
+            .plugins
             .iter()
             .filter(|(_, instance)| instance.state.is_callable())
             .map(|(name, _)| name.clone())
@@ -309,11 +314,17 @@ impl PluginManager {
     ) -> Result<serde_json::Value> {
         // 前置检查
         {
-            let instance = self.plugins.get(plugin_name)
-                .ok_or_else(|| PluginError::NotFound { name: plugin_name.to_string() })?;
+            let instance = self
+                .plugins
+                .get(plugin_name)
+                .ok_or_else(|| PluginError::NotFound {
+                    name: plugin_name.to_string(),
+                })?;
 
             if !instance.state.is_callable() {
-                return Err(PluginError::NotEnabled { name: plugin_name.to_string() });
+                return Err(PluginError::NotEnabled {
+                    name: plugin_name.to_string(),
+                });
             }
 
             // 检查工具是否存在于插件的能力声明中

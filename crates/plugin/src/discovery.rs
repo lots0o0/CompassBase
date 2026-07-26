@@ -65,11 +65,7 @@ pub fn discover_plugins(plugins_dir: &Path) -> Result<Vec<PluginInstance>> {
                 }
             }
             Err(e) => {
-                tracing::warn!(
-                    "Failed to parse plugin manifest {:?}: {}",
-                    manifest_path,
-                    e
-                );
+                tracing::warn!("Failed to parse plugin manifest {:?}: {}", manifest_path, e);
             }
         }
     }
@@ -82,10 +78,7 @@ pub fn discover_plugins(plugins_dir: &Path) -> Result<Vec<PluginInstance>> {
 /// 1. 发现所有插件（Discovered 状态）
 /// 2. 对每个插件执行 manifest 校验（→ Loaded 状态）
 /// 3. 根据 config.plugins.enabled 列表或 auto_discover 设置启用插件（→ Enabled 状态）
-pub fn load_enabled_plugins(
-    project_dir: &Path,
-    config: &CompassRc,
-) -> Result<Vec<PluginInstance>> {
+pub fn load_enabled_plugins(project_dir: &Path, config: &CompassRc) -> Result<Vec<PluginInstance>> {
     let compassbase_dir = CompassRc::compassbase_dir(project_dir);
     let plugins_dir = resolve_plugins_dir(&compassbase_dir, config);
 
@@ -95,11 +88,9 @@ pub fn load_enabled_plugins(
     for instance in &mut instances {
         instance
             .transition(crate::state::PluginState::Loaded)
-            .map_err(|e| {
-                PluginError::ProcessError {
-                    name: instance.name().to_string(),
-                    reason: format!("Failed to transition to Loaded: {}", e),
-                }
+            .map_err(|e| PluginError::ProcessError {
+                name: instance.name().to_string(),
+                reason: format!("Failed to transition to Loaded: {}", e),
             })?;
     }
 
@@ -139,7 +130,6 @@ fn resolve_plugins_dir(compassbase_dir: &Path, config: &CompassRc) -> std::path:
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::manifest::parse_manifest_str;
     use crate::state::PluginState;
 
     fn valid_manifest_yaml() -> &'static str {

@@ -8,9 +8,7 @@ use std::time::Duration;
 
 use crate::error::{PluginError, Result};
 use crate::manifest::PluginManifest;
-use crate::protocol::{
-    HealthStatus, PluginContext, PluginMethod, PluginRequest, PluginResponse,
-};
+use crate::protocol::{HealthStatus, PluginContext, PluginMethod, PluginRequest, PluginResponse};
 
 /// 插件进程句柄
 pub struct PluginProcess {
@@ -38,21 +36,21 @@ impl std::fmt::Debug for PluginProcess {
 impl PluginProcess {
     /// 启动插件进程
     pub fn spawn(manifest: &PluginManifest, plugin_dir: &Path) -> Result<Self> {
-        let command = manifest.runtime.command.as_deref().ok_or_else(|| {
-            PluginError::ProcessError {
-                name: manifest.name.clone(),
-                reason: "runtime.command is required for process mode".to_string(),
-            }
-        })?;
+        let command =
+            manifest
+                .runtime
+                .command
+                .as_deref()
+                .ok_or_else(|| PluginError::ProcessError {
+                    name: manifest.name.clone(),
+                    reason: "runtime.command is required for process mode".to_string(),
+                })?;
 
         // 如果 command 是相对路径，则相对于 plugin_dir 解析
         let command_path = if Path::new(command).is_absolute() {
             command.to_string()
         } else {
-            plugin_dir
-                .join(command)
-                .to_string_lossy()
-                .to_string()
+            plugin_dir.join(command).to_string_lossy().to_string()
         };
 
         let mut child = Command::new(&command_path)
@@ -66,19 +64,21 @@ impl PluginProcess {
                 reason: format!("Failed to spawn plugin process '{}': {}", command_path, e),
             })?;
 
-        let stdin = child.stdin.take().ok_or_else(|| {
-            PluginError::ProcessError {
+        let stdin = child
+            .stdin
+            .take()
+            .ok_or_else(|| PluginError::ProcessError {
                 name: manifest.name.clone(),
                 reason: "Failed to get plugin stdin".to_string(),
-            }
-        })?;
+            })?;
 
-        let stdout = child.stdout.take().ok_or_else(|| {
-            PluginError::ProcessError {
+        let stdout = child
+            .stdout
+            .take()
+            .ok_or_else(|| PluginError::ProcessError {
                 name: manifest.name.clone(),
                 reason: "Failed to get plugin stdout".to_string(),
-            }
-        })?;
+            })?;
 
         Ok(Self {
             child,
@@ -90,37 +90,44 @@ impl PluginProcess {
     }
 
     /// 发送请求并等待响应
-    pub fn call(&mut self, method: PluginMethod, params: serde_json::Value) -> Result<serde_json::Value> {
+    pub fn call(
+        &mut self,
+        method: PluginMethod,
+        params: serde_json::Value,
+    ) -> Result<serde_json::Value> {
         let id = self.next_id;
         self.next_id += 1;
 
-        let request = PluginRequest {
-            id,
-            method,
-            params,
-        };
+        let request = PluginRequest { id, method, params };
 
         // 序列化并发送请求
-        let request_line = serde_json::to_string(&request).map_err(|e| PluginError::IpcError(
-            format!("Failed to serialize request: {}", e)
-        ))?;
+        let request_line = serde_json::to_string(&request)
+            .map_err(|e| PluginError::IpcError(format!("Failed to serialize request: {}", e)))?;
 
-        self.stdin.write_all(format!("{}\n", request_line).as_bytes())
-            .map_err(|e| PluginError::IpcError(format!("Failed to write to plugin stdin: {}", e)))?;
-        self.stdin.flush()
+        self.stdin
+            .write_all(format!("{}\n", request_line).as_bytes())
+            .map_err(|e| {
+                PluginError::IpcError(format!("Failed to write to plugin stdin: {}", e))
+            })?;
+        self.stdin
+            .flush()
             .map_err(|e| PluginError::IpcError(format!("Failed to flush plugin stdin: {}", e)))?;
 
         // 读取响应
         let mut response_line = String::new();
-        self.stdout.read_line(&mut response_line)
-            .map_err(|e| PluginError::IpcError(format!("Failed to read from plugin stdout: {}", e)))?;
+        self.stdout.read_line(&mut response_line).map_err(|e| {
+            PluginError::IpcError(format!("Failed to read from plugin stdout: {}", e))
+        })?;
 
         if response_line.trim().is_empty() {
-            return Err(PluginError::IpcError("Empty response from plugin".to_string()));
+            return Err(PluginError::IpcError(
+                "Empty response from plugin".to_string(),
+            ));
         }
 
-        let response: PluginResponse = serde_json::from_str(response_line.trim())
-            .map_err(|e| PluginError::IpcError(format!("Failed to parse plugin response: {}", e)))?;
+        let response: PluginResponse = serde_json::from_str(response_line.trim()).map_err(|e| {
+            PluginError::IpcError(format!("Failed to parse plugin response: {}", e))
+        })?;
 
         // 验证 ID 匹配
         if response.id != id {
@@ -146,8 +153,9 @@ impl PluginProcess {
 
     /// 初始化插件（发送 PluginContext）
     pub fn initialize(&mut self, context: &PluginContext) -> Result<serde_json::Value> {
-        let params = serde_json::to_value(context)
-            .map_err(|e| PluginError::IpcError(format!("Failed to serialize PluginContext: {}", e)))?;
+        let params = serde_json::to_value(context).map_err(|e| {
+            PluginError::IpcError(format!("Failed to serialize PluginContext: {}", e))
+        })?;
         self.call(PluginMethod::Initialize, params)
     }
 
@@ -158,8 +166,8 @@ impl PluginProcess {
         let result = self.call(PluginMethod::HealthCheck, serde_json::Value::Null)?;
 
         // 解析健康检查结果
-        let status: HealthStatus = serde_json::from_value(result)
-            .map_err(|e| PluginError::HealthCheckFailed {
+        let status: HealthStatus =
+            serde_json::from_value(result).map_err(|e| PluginError::HealthCheckFailed {
                 name: "unknown".to_string(),
                 reason: format!("Failed to parse health check response: {}", e),
             })?;
@@ -168,7 +176,11 @@ impl PluginProcess {
     }
 
     /// 通知插件事件
-    pub fn on_event(&mut self, event_type: &str, payload: serde_json::Value) -> Result<serde_json::Value> {
+    pub fn on_event(
+        &mut self,
+        event_type: &str,
+        payload: serde_json::Value,
+    ) -> Result<serde_json::Value> {
         let params = serde_json::json!({
             "event_type": event_type,
             "payload": payload,
@@ -177,7 +189,11 @@ impl PluginProcess {
     }
 
     /// 调用插件工具
-    pub fn call_tool(&mut self, tool_name: &str, arguments: serde_json::Value) -> Result<serde_json::Value> {
+    pub fn call_tool(
+        &mut self,
+        tool_name: &str,
+        arguments: serde_json::Value,
+    ) -> Result<serde_json::Value> {
         let params = serde_json::json!({
             "tool": tool_name,
             "arguments": arguments,
@@ -236,7 +252,7 @@ impl PluginProcess {
     /// 检查插件进程是否仍在运行
     pub fn is_running(&mut self) -> bool {
         match self.child.try_wait() {
-            Ok(None) => true,   // 仍在运行
+            Ok(None) => true,     // 仍在运行
             Ok(Some(_)) => false, // 已退出
             Err(_) => false,      // 出错，视为未运行
         }
